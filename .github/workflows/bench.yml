@@ -30,6 +30,9 @@ on:
         description: Run the performance rules with measured proof (vxprove -perf -perf-prove)
         type: boolean
         default: false
+      depth:
+        description: Commits of history fetched for the measured corpus (1 = the tip only; pinning needs history)
+        default: '1'
       corpus:
         description: 'Corpus group: core (uuid, cobra, zap), large (ten large repositories) or all'
         type: choice
@@ -111,7 +114,7 @@ jobs:
         name: corpus
         run: |
           git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
-          git fetch -q --depth 1 "https://github.com/${{ matrix.repo }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
+          git fetch -q --depth "${{ inputs.depth }}" "https://github.com/${{ matrix.repo }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
           go mod download
           go test -count=1 ./... >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests; vxprove excludes them from selection" | tee -a "$OUT/runner.txt"
       - if: steps.match.outputs.run == '1'
@@ -213,7 +216,10 @@ jobs:
           }
           go list ./... | awk '{print $1}' >"$OUT/loop.before.plan"
           for run in $(seq 1 "${{ inputs.runs }}"); do suite before "$run"; done
-          /usr/bin/time -v -o "$OUT/loop.vxprove.time" vxprove -mutate -prune -oracle 20 -cache "" -o "$OUT/loop.json" ./... >"$OUT/loop.vxprove.log" 2>&1 || true
+          /usr/bin/time -v -o "$OUT/loop.gotest.time" go test -count=1 ./... >"$OUT/loop.gotest.log" 2>&1 || true
+          GOCACHE="$(mktemp -d)" /usr/bin/time -v -o "$OUT/loop.gotest-cold.time" go test -count=1 ./... >"$OUT/loop.gotest-cold.log" 2>&1 || true
+          /usr/bin/time -v -o "$OUT/loop.golist.time" go list -e -json -deps -test ./... >/dev/null 2>&1 || true
+          /usr/bin/time -v -o "$OUT/loop.vxprove.time" vxprove -mutate -prune -oracle 20 -trace-phases -cache "" -o "$OUT/loop.json" ./... >"$OUT/loop.vxprove.log" 2>&1 || true
           vxprove apply -report "$OUT/loop.json" -diff >"$OUT/loop.apply.log" 2>&1 || echo "apply failed: see loop.apply.log" | tee -a "$OUT/summary.md"
           cp "$OUT/loop.before.plan" "$OUT/loop.after.plan"
           for run in $(seq 1 "${{ inputs.runs }}"); do suite after "$run"; done
@@ -268,7 +274,7 @@ jobs:
         name: replay (real bugs from history)
         run: |
           R="$RUNNER_TEMP/replay"
-          git clone -q --filter=blob:none "https://github.com/${{ matrix.repo }}" "$R"
+          git clone -q "https://github.com/${{ matrix.repo }}" "$R"
           git -C "$R" checkout -q "${{ matrix.sha }}"
           cd "$R"
           timeout 18000 vxprove replay -repo "$R" -commits 300 -max-bugs 20 -operators all -o "$OUT/replay.json" 2>"$OUT/replay.log" || true
