@@ -54,7 +54,8 @@ jobs:
           gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxprove -D "$RUNNER_TEMP/bin"
           chmod +x "$RUNNER_TEMP/bin/vxprove"
           GOBIN="$RUNNER_TEMP/bin" go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@9ce5f731e32140feacf391dc683ff8bd32c3aa41
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/zimmski/go-mutesting/cmd/go-mutesting@6d9217011a005762bbcf4ac7a60237dc6a99887f || echo "go-mutesting does not build with this Go" | tee -a "$OUT/runner.txt"
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/aclfe/gorgon/cmd/gorgon@a31d40605c1c63a6beb48a41fc2f15e6969ce41e || echo "gorgon does not build" | tee -a "$OUT/runner.txt"
           test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
           echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
           { echo "nproc: $(nproc)"; lscpu | grep -E 'Model name' || true; } | tee "$OUT/runner.txt"
@@ -81,6 +82,7 @@ jobs:
           if [ "${{ inputs.peers }}" = "true" ]; then
             side gremlins 1 gremlins unleash
             side go-mutesting 1 go-mutesting ./...
+            side gorgon 1 gorgon ./...
           fi
       - if: steps.match.outputs.run == '1' && inputs.loop == 'true'
         name: loop (find, prove, apply, measure)
@@ -137,13 +139,14 @@ jobs:
             echo
             echo "| side | wall s | cpu s | rss MiB | result |"
             echo "|---|---|---|---|---|"
-            for s in vxprove vxprove-matrix gremlins go-mutesting; do
+            for s in vxprove vxprove-matrix gremlins go-mutesting gorgon; do
               ls "$OUT"/$s.*.time >/dev/null 2>&1 || continue
               case $s in
                 vxprove) res=$(jq -r '.summary|"mutants \(.mutants) killed \(.killed) survived \(.survived) score \(.mutation_score*1000|floor/10)%"' "$OUT/vxprove.1.json") ;;
                 vxprove-matrix) res=$(jq -r '.summary|"candidates \(.deletion_candidates) (\(.deletion_candidate_wall_ms) ms)"' "$OUT/vxprove-matrix.json") ;;
                 gremlins) res=$(grep -E "Killed|Lived|Not covered|Timed out|Mutator coverage|Test efficacy" "$OUT/gremlins.1.log" | tr -s ' ' | tr '\n' ';' | cut -c1-200) ;;
                 go-mutesting) res=$(grep -E "mutation score" "$OUT/go-mutesting.1.log" | tail -1 | cut -c1-200) ;;
+                gorgon) res=$(grep -i -E "score|killed|survived" "$OUT/gorgon.1.log" | tail -3 | tr '\n' ';' | cut -c1-200) ;;
               esac
               grep -q "Command terminated by signal\|Exit status: 124" "$OUT"/$s.*.time && res="$res (timed out at 1800 s)"
               echo "| $s | $(wall $s) | $(cpu $s) | $(rss $s) | $res |"
