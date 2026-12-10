@@ -118,9 +118,6 @@ jobs:
           go mod download
           go test -count=1 ./... >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests; vxprove excludes them from selection" | tee -a "$OUT/runner.txt"
       - if: steps.match.outputs.run == '1'
-        name: allow user namespaces for the mutant sandbox
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-      - if: steps.match.outputs.run == '1'
         name: measure
         working-directory: ${{ runner.temp }}/corpus
         env:
@@ -147,6 +144,13 @@ jobs:
           done
           for run in 1 2 3; do
             side vxprove-gremlins-inplace "$run" vxprove -mutate -unsafe-inplace -operators $GR -cache "" -o /dev/null ./...
+          done
+          for run in 1 2 3; do
+            VXAUDIT_SANDBOX_FORCE=copy side vxprove-gremlins-copy "$run" vxprove -mutate -operators $GR -cache "" -o /dev/null ./...
+          done
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true
+          for run in 1 2 3; do
+            side vxprove-gremlins-overlay "$run" vxprove -mutate -operators $GR -cache "" -o /dev/null ./...
           done
           side vxprove-gorgon 1 vxprove -mutate -operators arith,cond,logic,boundary,invert-assignments,assign-compound,extreme,return-zero,switch-default-removal,case-swap,incdec,invert-negatives,const-replacement,early-return-removal,invert-loopctrl,defer-removal,if-true,if-false,call-removal,error-check-removal,goroutine-removal,panic-removal -cache "" -o "$OUT/vxprove-gorgon.json" ./...
           side vxprove-go-mutesting 1 vxprove -mutate -operators invert-assignments,remove-self-assignments,arith,invert-bitwise,branch-case,branch-else,branch-if,cond,boundary,expression-remove,loop-break,invert-loopctrl,loop-condition,numbers-decrementer,numbers-incrementer,statement-remove -cache "" -o "$OUT/vxprove-go-mutesting.json" ./...
