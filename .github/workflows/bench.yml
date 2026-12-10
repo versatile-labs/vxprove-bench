@@ -81,6 +81,7 @@ jobs:
           vxprove -mutate -cache "$RUNNER_TEMP/vxcache" -o /dev/null ./... >/dev/null 2>&1 || true
           side vxprove-warm 1 vxprove -mutate -cache "$RUNNER_TEMP/vxcache" -o "$OUT/vxprove-warm.json" ./...
           side vxprove-matrix 1 vxprove -mutate -matrix -cache "" -o "$OUT/vxprove-matrix.json" ./...
+          side vxprove-all 1 vxprove -mutate -operators all -cache "" -o "$OUT/vxprove-all.json" ./...
           if [ "${{ inputs.peers }}" = "true" ]; then
             side gremlins 1 gremlins unleash --output "$OUT/gremlins.json"
             side go-mutesting 1 go-mutesting ./...
@@ -346,11 +347,12 @@ jobs:
             echo
             echo "| side | wall s | cpu s | rss MiB | result |"
             echo "|---|---|---|---|---|"
-            for s in vxprove vxprove-warm vxprove-matrix gremlins go-mutesting gorgon; do
+            for s in vxprove vxprove-all vxprove-warm vxprove-matrix gremlins go-mutesting gorgon; do
               ls "$OUT"/$s.*.time >/dev/null 2>&1 || continue
               case $s in
                 vxprove) res=$(jq -r '.summary|"mutants \(.mutants) killed \(.killed) survived \(.survived) score \(.mutation_score*1000|floor/10)%"' "$OUT/vxprove.1.json") ;;
                 vxprove-warm) res=$(jq -r '"cache hits \(.mutation.cache_hits) of \(.summary.mutants)"' "$OUT/vxprove-warm.json") ;;
+                vxprove-all) res=$(jq -r '.summary|"mutants \(.mutants) killed \(.killed) survived \(.survived) score \(.mutation_score*1000|round/10)%"' "$OUT/vxprove-all.json") ;;
                 vxprove-matrix) res=$(jq -r '.summary|"candidates \(.deletion_candidates) (\(.deletion_candidate_wall_ms) ms)"' "$OUT/vxprove-matrix.json") ;;
                 gremlins) res=$(grep -E "Killed|Lived|Not covered|Timed out|Mutator coverage|Test efficacy" "$OUT/gremlins.1.log" | tr -s ' ' | tr '\n' ';' | cut -c1-200) ;;
                 go-mutesting) res=$(grep -E "mutation score" "$OUT/go-mutesting.1.log" | tail -1 | cut -c1-200) ;;
