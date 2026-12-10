@@ -96,6 +96,16 @@ def compare(fa, fb, n=10):
     return {"jaccard": jaccard(ranked(fa, n), ranked(fb, n)), "spearman": spearman(fa, fb, n), "capture": capture(fa, fb, n)}
 
 
+def is_own(name):
+    if name.startswith("main."):
+        return True
+    return "/" in name and "." in name.split("/")[0]
+
+
+def own_only(flat):
+    return {k: v for k, v in flat.items() if is_own(k)}
+
+
 def re2(s):
     return re.escape(s)
 
@@ -193,6 +203,8 @@ def cmd_report(out):
         row["ab"] = compare(fa, fb)
         row["avx"] = compare(fa, fv)
         row["bvx"] = compare(fb, fv)
+        row["own_ab"] = compare(own_only(fa), own_only(fb), 5)
+        row["own_avx"] = compare(own_only(fa), own_only(fv), 5)
         row["top_a"] = ranked(fa, 10)
         row["top_vx"] = ranked(fv, 10)
         if R > 1:
@@ -209,11 +221,11 @@ def cmd_report(out):
         if sum(fv.values()) >= 2e8:
             row["attribution"] = attribution(os.path.join(ag, pid + ".vx.pb.gz"), fv)
         pr = os.path.join(out, "probe")
-        for kind in ("all", "hot"):
+        for kind in ("all", "hot", "all-exact", "hot-exact"):
             j = read_json(os.path.join(pr, f"{pid}.{kind}.json"))
             if j and j.get("probes"):
                 p = j["probes"][0]
-                row["probe_" + kind] = {"base_ms": p["base_ms"], "probed_ms": p["probed_ms"], "overhead_pct": p["overhead_pct"], "funcs": len(p["funcs"])}
+                row["probe_" + kind.replace("-", "_")] = {"base_ms": p["base_ms"], "probed_ms": p["probed_ms"], "overhead_pct": p["overhead_pct"], "funcs": len(p["funcs"])}
                 if kind == "all":
                     samples = {}
                     for k, v in top(os.path.join(ag, pid + ".A.cpu"), "samples").items():
@@ -221,7 +233,7 @@ def cmd_report(out):
                     row["few_samples"] = few_samples(p, samples)
                     row["probe_top"] = [{"func": f["name"], "calls": f["calls"], "total_ns": f["total_ns"]} for f in p["funcs"][:5]]
             elif os.path.exists(os.path.join(pr, f"{pid}.{kind}.log")):
-                row["probe_" + kind + "_error"] = read_text(os.path.join(pr, f"{pid}.{kind}.log"))[-300:]
+                row["probe_" + kind.replace("-", "_") + "_error"] = read_text(os.path.join(pr, f"{pid}.{kind}.log"))[-300:]
         cj = read_json(os.path.join(out, "causal", pid + ".json"))
         if cj and cj.get("causal"):
             row["causal"] = cj["causal"][0]

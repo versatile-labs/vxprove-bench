@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 PHASES=${PHASES:-agree,cost,causal}
-TARGET_S=${TARGET_S:-2}
+TARGET_S=${TARGET_S:-5}
 HERE=$(cd "$(dirname "$0")" && pwd)
 W=${RUNNER_TEMP:-/tmp}/profw
 mkdir -p "$OUT/agree" "$OUT/probe" "$OUT/causal" "$OUT/cost" "$W"
@@ -44,8 +44,10 @@ agree_pkg() {
   if has probe || has agree; then
     local hot; hot=$(python3 -I "$HERE/prof_analyze.py" hot "$OUT/agree/$id.A.cpu" "$pkg")
     timeout 1800 "$VX" probe -j 2 -runs 3 -repeat "$R" -format json -o "$OUT/probe/$id.all.json" "$pkg" >"$OUT/probe/$id.all.log" 2>&1
+    timeout 1800 "$VX" probe -exact -j 2 -runs 3 -repeat "$R" -format json -o "$OUT/probe/$id.all-exact.json" "$pkg" >"$OUT/probe/$id.all-exact.log" 2>&1
     if [ -n "$hot" ]; then
       timeout 1800 "$VX" probe -j 2 -runs 3 -repeat "$R" -only "$hot" -format json -o "$OUT/probe/$id.hot.json" "$pkg" >"$OUT/probe/$id.hot.log" 2>&1
+      timeout 1800 "$VX" probe -exact -j 2 -runs 3 -repeat "$R" -only "$hot" -format json -o "$OUT/probe/$id.hot-exact.json" "$pkg" >"$OUT/probe/$id.hot-exact.log" 2>&1
     fi
   fi
   if has causal; then
