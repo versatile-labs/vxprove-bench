@@ -283,15 +283,23 @@ def fs(v, f='%.1f'):
 
 files_info = load('funclits.json') or {}
 vx_all = parse_vxprove('vxprove-all.json') or parse_vxprove('vxprove.1.json') or []
-vx_classes = {m['cls'] for m in vx_all}
-vx_by_site = defaultdict(list)
-vx_by_line = defaultdict(list)
-vx_files = set()
-for m in vx_all:
-    vx_by_site[(m['file'], m['line'], m['cls'])].append(m)
-    vx_by_line[(m['file'], m['line'])].append(m)
-    vx_files.add(m['file'])
-vx_surv = {k for k, v in vx_by_site.items() if any(x['status'] == 'survived' for x in v)}
+vx_classes, vx_by_site, vx_by_line, vx_files, vx_surv = set(), {}, {}, set(), set()
+
+
+def use(vx):
+    global vx_classes, vx_by_site, vx_by_line, vx_files, vx_surv
+    vx_classes = {m['cls'] for m in vx}
+    vx_by_site = defaultdict(list)
+    vx_by_line = defaultdict(list)
+    vx_files = set()
+    for m in vx:
+        vx_by_site[(m['file'], m['line'], m['cls'])].append(m)
+        vx_by_line[(m['file'], m['line'])].append(m)
+        vx_files.add(m['file'])
+    vx_surv = {k for k, v in vx_by_site.items() if any(x['status'] == 'survived' for x in v)}
+
+
+use(vx_all)
 
 
 def in_closure(file, line):
@@ -402,6 +410,12 @@ gaps_all = []
 blocks = []
 for name, muts, t, partial in details:
     rec = result['peers'][name]
+    own = parse_vxprove('vxprove-%s.json' % name)
+    use(own if own is not None else vx_all)
+    own_t = totals_of(own if own is not None else vx_all)
+    own_tm = timing('vxprove-' + name)
+    pw = rec.get('wall')
+    rec['same_operators'] = {'vxprove_mutants': own_t['n'], 'vxprove_wall': own_tm['wall'], 'vxprove_rss': own_tm['rss'], 'vxprove_cpu': own_tm['cpu'], 'peer_mutants': t['n'], 'peer_wall': pw, 'peer_rss': rec.get('rss'), 'peer_cpu': rec.get('cpu'), 'vxprove_per_s': (own_t['n'] / own_tm['wall']) if own_tm['wall'] else None, 'peer_per_s': (t['n'] / pw) if pw else None, 'vxprove_file': own is not None}
     psurv = {}
     for m in muts:
         if m['status'] == 'survived':
