@@ -12,8 +12,11 @@ on:
         description: 'Comma list of agree (hot spots, probes), causal, cost'
         default: 'agree,cost,causal'
       target_s:
-        description: Seconds of test work per package that -repeat aims for
-        default: '2'
+        description: Seconds of test work per package that -repeat aims for in the agreement runs
+        default: '15'
+      probe_s:
+        description: Seconds of test work per package that -repeat aims for in the probe and causal runs
+        default: '4'
 permissions:
   contents: read
 jobs:
@@ -79,6 +82,7 @@ jobs:
         env:
           PHASES: ${{ inputs.phases }}
           TARGET_S: ${{ inputs.target_s }}
+          PROBE_S: ${{ inputs.probe_s }}
         run: |
           export VX="$RUNNER_TEMP/bin/vxprof"
           bash "$GITHUB_WORKSPACE/bench/scripts/prof_run.sh"
