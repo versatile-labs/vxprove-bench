@@ -1,0 +1,112 @@
+name: bench
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the vxprove binary
+        required: true
+      corpora:
+        description: Regex over the corpus names (empty = all)
+        default: ''
+      runs:
+        description: Measured runs per side
+        default: '3'
+      peers:
+        description: Run the peer tools too
+        default: 'true'
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: uuid, size: small, repo: google/uuid, sha: 2d3c2a9cc518326daf99a383f07c4d3c44317e4d}
+          - {name: cobra, size: medium, repo: spf13/cobra, sha: adbc8813901bba65827259daa8e22ff94ec1f30e}
+          - {name: zap, size: large, repo: uber-go/zap, sha: 4892335e05f14bce8a98a69a577fcf3844a42623}
+    name: ${{ matrix.size }} ${{ matrix.name }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - name: match
+        id: match
+        run: |
+          if [ -z "${{ inputs.corpora }}" ] || echo "${{ matrix.name }}" | grep -Eq "${{ inputs.corpora }}"; then echo "run=1" >>"$GITHUB_OUTPUT"; fi
+      - if: steps.match.outputs.run == '1'
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - if: steps.match.outputs.run == '1'
+        name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxprove -D "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/vxprove"
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@9ce5f731e32140feacf391dc683ff8bd32c3aa41
+          test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          { echo "nproc: $(nproc)"; lscpu | grep -E 'Model name' || true; } | tee "$OUT/runner.txt"
+      - if: steps.match.outputs.run == '1'
+        name: corpus
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 1 "https://github.com/${{ matrix.repo }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
+          go mod download
+          go test -count=1 ./... >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests; vxprove excludes them from selection" | tee -a "$OUT/runner.txt"
+      - if: steps.match.outputs.run == '1'
+        name: measure
+        working-directory: ${{ runner.temp }}/corpus
+        run: |
+          side() {
+            name=$1; run=$2; shift 2
+            git checkout -q -- . && git clean -qfd
+            /usr/bin/time -v -o "$OUT/$name.$run.time" timeout 1800 "$@" >"$OUT/$name.$run.log" 2>&1 || true
+          }
+          for run in $(seq 1 "${{ inputs.runs }}"); do
+            side vxprove "$run" vxprove -mutate -o "$OUT/vxprove.$run.json" ./...
+          done
+          side vxprove-matrix 1 vxprove -mutate -matrix -o "$OUT/vxprove-matrix.json" ./...
+          if [ "${{ inputs.peers }}" = "true" ]; then
+            side gremlins 1 gremlins unleash
+            side go-mutesting 1 go-mutesting ./...
+          fi
+      - if: steps.match.outputs.run == '1' && always()
+        name: summary
+        run: |
+          med() { sort -n | awk '{a[NR]=$1} END {if (NR==0) print "-"; else print a[int((NR+1)/2)]}'; }
+          field() { grep -h "$2" "$OUT"/$1.*.time 2>/dev/null | awk -F': ' '{print $2}'; }
+          wall() { field "$1" "Elapsed (wall clock)" | awk -F: '{ if (NF==3) print $1*3600+$2*60+$3; else print $1*60+$2 }' | med; }
+          cpu() { paste <(field "$1" "User time") <(field "$1" "System time") | awk '{print $1+$2}' | med; }
+          rss() { field "$1" "Maximum resident" | awk '{print $1/1024}' | med; }
+          {
+            echo "### ${{ matrix.size }}: ${{ matrix.repo }}@${{ matrix.sha }}"
+            echo
+            echo "| side | wall s | cpu s | rss MiB | result |"
+            echo "|---|---|---|---|---|"
+            for s in vxprove vxprove-matrix gremlins go-mutesting; do
+              ls "$OUT"/$s.*.time >/dev/null 2>&1 || continue
+              case $s in
+                vxprove) res=$(jq -r '.summary|"mutants \(.mutants) killed \(.killed) survived \(.survived) score \(.mutation_score*1000|floor/10)%"' "$OUT/vxprove.1.json") ;;
+                vxprove-matrix) res=$(jq -r '.summary|"candidates \(.deletion_candidates) (\(.deletion_candidate_wall_ms) ms)"' "$OUT/vxprove-matrix.json") ;;
+                gremlins) res=$(grep -E "Killed|Lived|Not covered|Timed out|Mutator coverage|Test efficacy" "$OUT/gremlins.1.log" | tr -s ' ' | tr '\n' ';' | cut -c1-200) ;;
+                go-mutesting) res=$(grep -E "mutation score" "$OUT/go-mutesting.1.log" | tail -1 | cut -c1-200) ;;
+              esac
+              grep -q "Command terminated by signal\|Exit status: 124" "$OUT"/$s.*.time && res="$res (timed out at 1800 s)"
+              echo "| $s | $(wall $s) | $(cpu $s) | $(rss $s) | $res |"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY" "$OUT/summary.md"
+      - if: steps.match.outputs.run == '1' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-${{ matrix.name }}
+          path: out
+          retention-days: 30
