@@ -79,6 +79,8 @@ jobs:
           echo "GO124_ROOT=$(go env GOROOT)" >>"$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
           GOTOOLCHAIN=local GOBIN="$RUNNER_TEMP/bin" go install github.com/zimmski/go-mutesting/cmd/go-mutesting@6d9217011a005762bbcf4ac7a60237dc6a99887f || echo "go-mutesting does not build with Go 1.24" | tee -a "$OUT/runner.txt"
+          git clone -q https://github.com/zimmski/go-mutesting "$RUNNER_TEMP/gm" && git -C "$RUNNER_TEMP/gm" checkout -q 6d9217011a005762bbcf4ac7a60237dc6a99887f
+          (cd "$RUNNER_TEMP/gm" && GOTOOLCHAIN=local GOFLAGS=-mod=mod go get golang.org/x/tools@v0.28.0 && GOTOOLCHAIN=local GOFLAGS=-mod=mod go build -o "$RUNNER_TEMP/bin/go-mutesting-xt" ./cmd/go-mutesting) >"$OUT/go-mutesting-xt.build.log" 2>&1 || echo "go-mutesting with a current x/tools does not build" | tee -a "$OUT/runner.txt"
       - if: steps.match.outputs.run == '1'
         uses: actions/setup-go@v5
         with:
@@ -146,7 +148,14 @@ jobs:
             elif ! PATH="$GO124_ROOT/bin:$PATH" GOTOOLCHAIN=local go list ./... >/dev/null 2>"$OUT/go-mutesting.prep"; then
               echo "corpus does not build with Go 1.24: $(head -c 200 "$OUT/go-mutesting.prep" | tr '\n' ' ')" >"$OUT/go-mutesting.unsupported"
             else
+              GM=go-mutesting
               T=$PEER_TIMEOUT side go-mutesting 1 env PATH="$GO124_ROOT/bin:$PATH" GOTOOLCHAIN=local go-mutesting ./...
+              if ! grep -q '^PASS "\|^FAIL "\|^The mutation score' "$OUT/go-mutesting.1.log" && command -v go-mutesting-xt >/dev/null; then
+                mv "$OUT/go-mutesting.1.log" "$OUT/go-mutesting.0.log"; mv "$OUT/go-mutesting.1.time" "$OUT/go-mutesting.0.time"
+                GM=go-mutesting-xt
+                T=$PEER_TIMEOUT side go-mutesting 1 env PATH="$GO124_ROOT/bin:$PATH" GOTOOLCHAIN=local go-mutesting-xt ./...
+              fi
+              echo "$GM" >"$OUT/go-mutesting.variant"
             fi ;;
           esac
           git checkout -q -- . && git clean -qfd
