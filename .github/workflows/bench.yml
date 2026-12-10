@@ -14,6 +14,9 @@ on:
       peers:
         description: Run the peer tools too
         default: 'true'
+      loop:
+        description: Run the closed loop (find, prove, apply, measure)
+        default: 'true'
 permissions:
   contents: read
 jobs:
@@ -79,6 +82,48 @@ jobs:
             side gremlins 1 gremlins unleash
             side go-mutesting 1 go-mutesting ./...
           fi
+      - if: steps.match.outputs.run == '1' && inputs.loop == 'true'
+        name: loop (find, prove, apply, measure)
+        working-directory: ${{ runner.temp }}/corpus
+        run: |
+          git checkout -q -- . && git clean -qfd
+          suite() {
+            label=$1; run=$2
+            start=$(date +%s%N)
+            while read -r pkg rx; do
+              if [ -n "$rx" ]; then go test -count=1 -skip "$rx" "$pkg" >>"$OUT/loop.$label.$run.log" 2>&1 || echo "FAIL $pkg" >>"$OUT/loop.$label.$run.fail"
+              else go test -count=1 "$pkg" >>"$OUT/loop.$label.$run.log" 2>&1 || echo "FAIL $pkg" >>"$OUT/loop.$label.$run.fail"; fi
+            done <"$OUT/loop.$label.plan"
+            echo $(( ($(date +%s%N) - start) / 1000000 )) >>"$OUT/loop.$label.ms"
+          }
+          go list ./... | awk '{print $1}' >"$OUT/loop.before.plan"
+          for run in $(seq 1 "${{ inputs.runs }}"); do suite before "$run"; done
+          /usr/bin/time -v -o "$OUT/loop.vxprove.time" vxprove -mutate -prune -oracle 20 -o "$OUT/loop.json" ./... >"$OUT/loop.vxprove.log" 2>&1 || true
+          jq -r '.mutation.prune.removed // [] | group_by(.package)[] | "\(.[0].package) ^(\(map(.name)|join("|")))$"' "$OUT/loop.json" >"$OUT/loop.skip"
+          while read -r pkg; do
+            rx=$(awk -v p="$pkg" '$1==p {print $2}' "$OUT/loop.skip")
+            echo "$pkg $rx"
+          done <"$OUT/loop.before.plan" >"$OUT/loop.after.plan"
+          for run in $(seq 1 "${{ inputs.runs }}"); do suite after "$run"; done
+          med() { sort -n | awk '{a[NR]=$1} END {print a[int((NR+1)/2)]}'; }
+          b=$(med <"$OUT/loop.before.ms"); a=$(med <"$OUT/loop.after.ms")
+          {
+            echo
+            echo "#### closed loop: ${{ matrix.repo }}"
+            echo
+            echo "| step | value |"
+            echo "|---|---|"
+            jq -r '"| found: pseudo-tested functions | \(.summary.pseudo_tested) |",
+                   "| found: removable tests (proven) | \(.mutation.prune.removed|length) |",
+                   "| proof: mutants re-verified with kept tests | \(.mutation.prune.still_killed)/\(.mutation.prune.verified_mutants) proven=\(.mutation.prune.proven) |",
+                   "| proof: oracle (real rebuild) agrees | \(.mutation.oracle.agree // 0)/\(.mutation.oracle.checked // 0) |",
+                   "| flaky excluded | \([.mutation.packages[].flaky]|add // 0) |",
+                   "| predicted saving per run | \(.summary.saved_per_run_ms) ms |"' "$OUT/loop.json"
+            echo "| go test before (median of ${{ inputs.runs }}) | $b ms |"
+            echo "| go test after prune applied (median) | $a ms |"
+            echo "| measured saving | $((b - a)) ms ($(awk -v b="$b" -v a="$a" 'BEGIN{ if (b>0) printf "%.1f", (b-a)*100/b; else print 0 }')%) |"
+            echo "| suites failing after prune | $(cat "$OUT"/loop.after.*.fail 2>/dev/null | wc -l) (before: $(cat "$OUT"/loop.before.*.fail 2>/dev/null | wc -l)) |"
+          } | tee -a "$GITHUB_STEP_SUMMARY" "$OUT/summary.md"
       - if: steps.match.outputs.run == '1' && always()
         name: summary
         run: |
