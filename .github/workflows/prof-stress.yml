@@ -27,16 +27,16 @@ jobs:
           gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
           chmod +x "$RUNNER_TEMP/bin/vxprof"
           cd stress
-          for mode in default exact; do
-            flag=""; [ "$mode" = exact ] && flag="-exact"
+          for mode in default norefine exact; do
+            flag=""; [ "$mode" = exact ] && flag="-exact"; [ "$mode" = norefine ] && flag="-no-refine"
             "$RUNNER_TEMP/bin/vxprof" probe $flag -runs 5 -format json -o "../out/stress-$mode.json" . >"../out/stress-$mode.log" 2>&1
           done
           "$RUNNER_TEMP/bin/vxprof" probe -only '^example.com/stress.Run$' -runs 5 -format json -o ../out/stress-only-run.json . >../out/stress-only.log 2>&1
           python3 -I - <<'PY'
           import json
-          for n in ("default", "exact", "only-run"):
+          for n in ("default", "norefine", "exact", "only-run"):
               d = json.load(open(f"../out/stress-{n}.json"))["probes"][0]
-              print(n, "base_ms", d["base_ms"], "probed_ms", d["probed_ms"], "overhead_pct", round(d["overhead_pct"], 1))
+              print(n, "base_ms", d["base_ms"], "probed_ms", d["probed_ms"], "overhead_pct", round(d["overhead_pct"], 1), "first_pass", d.get("first_pass_overhead_pct"))
               for f in d["funcs"]:
                   print("   ", f["name"], f["calls"], f["total_ns"])
           PY
