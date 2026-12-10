@@ -17,6 +17,9 @@ on:
       loop:
         description: Run the closed loop (find, prove, apply, measure)
         default: 'true'
+      replay:
+        description: Replay real bug fixes from each repository history (ground truth)
+        default: 'false'
       corpus:
         description: 'Corpus group: core (uuid, cobra, zap), large (ten large repositories) or all'
         type: choice
@@ -363,6 +366,29 @@ jobs:
             echo "| go test after prune applied (median) | $a ms |"
             echo "| measured saving | $((b - a)) ms ($(awk -v b="$b" -v a="$a" 'BEGIN{ if (b>0) printf "%.1f", (b-a)*100/b; else print 0 }')%) |"
             echo "| suites failing after prune | $(cat "$OUT"/loop.after.*.fail 2>/dev/null | wc -l) (before: $(cat "$OUT"/loop.before.*.fail 2>/dev/null | wc -l)) |"
+          } | tee -a "$GITHUB_STEP_SUMMARY" "$OUT/summary.md"
+      - if: steps.match.outputs.run == '1' && inputs.replay == 'true'
+        name: replay (real bugs from history)
+        run: |
+          R="$RUNNER_TEMP/replay"
+          git clone -q --filter=blob:none "https://github.com/${{ matrix.repo }}" "$R"
+          git -C "$R" checkout -q "${{ matrix.sha }}"
+          cd "$R"
+          [ -s "$OUT/loop.json" ] || timeout 1800 vxprove -mutate -prune -cache "" -o "$OUT/loop.json" ./... >"$OUT/replay.mutate.log" 2>&1 || true
+          timeout 1800 vxprove select -record -o "$OUT/select.map.json" ./... >"$OUT/replay.record.log" 2>&1 || true
+          args=""
+          [ -s "$OUT/loop.json" ] && args="$args -report $OUT/loop.json"
+          [ -s "$OUT/select.map.json" ] && args="$args -map $OUT/select.map.json"
+          timeout 3600 vxprove replay -repo "$R" -commits 60 $args -o "$OUT/replay.json" 2>"$OUT/replay.log" || true
+          {
+            echo
+            echo "#### real bugs replayed: ${{ matrix.repo }}"
+            echo
+            if [ -s "$OUT/replay.json" ]; then
+              jq -r '.totals | to_entries[] | "- \(.key): \(.value)"' "$OUT/replay.json"
+            else
+              echo "replay produced no output (see replay.log)"
+            fi
           } | tee -a "$GITHUB_STEP_SUMMARY" "$OUT/summary.md"
       - if: steps.match.outputs.run == '1' && always()
         name: summary
