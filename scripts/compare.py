@@ -174,6 +174,8 @@ ARITH = {'+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^', '&^'}
 def mutesting_class(removed, added):
     a = [t for ln in removed for t in TOK.findall(ln)]
     b = [t for ln in added for t in TOK.findall(ln)]
+    if added and all(x.strip().startswith('_') or not x.strip() for x in added):
+        return 'removal'
     if not b or len(b) < len(a) - 1 and not set(a) & set(b):
         return 'removal'
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
@@ -210,11 +212,11 @@ def parse_mutesting():
         return None, {}
     src = txt.splitlines()
     muts, extra = [], {'killed_count': 0, 'survived_count': 0, 'skipped_count': 0}
-    path, hunk, old_ln, rem, add, first = '', False, 0, [], [], 0
+    path, hunk, old_ln, rem, add, first, nh = '', False, 0, [], [], 0, 0
     for ln in src:
-        m = re.match(r'The mutation score is ([\d.]+) \((\d+) passed, (\d+) failed, (\d+) skipped, total is (\d+)\)', ln)
+        m = re.match(r'The mutation score is ([\d.]+) \((\d+) passed, (\d+) failed,(?: (\d+) duplicated,)? (\d+) skipped, total is (\d+)\)', ln)
         if m:
-            extra['summary'] = {'score': float(m.group(1)), 'passed': int(m.group(2)), 'failed': int(m.group(3)), 'skipped': int(m.group(4)), 'total': int(m.group(5))}
+            extra['summary'] = {'score': float(m.group(1)), 'passed': int(m.group(2)), 'failed': int(m.group(3)), 'duplicated': int(m.group(4) or 0), 'skipped': int(m.group(5)), 'total': int(m.group(6))}
             continue
         m = re.match(r'(PASS|FAIL|SKIP) "', ln)
         if m:
@@ -226,7 +228,7 @@ def parse_mutesting():
                 extra['killed_count'] += 1
             else:
                 extra['skipped_count'] += 1
-            path, hunk, old_ln, rem, add, first = '', False, 0, [], [], 0
+            path, hunk, old_ln, rem, add, first, nh = '', False, 0, [], [], 0, 0
             continue
         if ln.startswith('--- ') and not hunk:
             path = ln[4:].split('\t')[0].strip()
@@ -237,8 +239,9 @@ def parse_mutesting():
         m = re.match(r'@@ -(\d+)', ln)
         if m and path:
             hunk, old_ln = True, int(m.group(1)) - 1
+            nh += 1
             continue
-        if hunk:
+        if hunk and nh == 1:
             if ln.startswith('-'):
                 old_ln += 1
                 rem.append(ln[1:])
