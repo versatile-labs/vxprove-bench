@@ -231,6 +231,8 @@ jobs:
           go list ./... | awk '{print $1}' >"$OUT/loop.before.plan"
           for run in $(seq 1 "${{ inputs.runs }}"); do suite before "$run"; done
           /usr/bin/time -v -o "$OUT/loop.gotest.time" go test -count=1 ./... >"$OUT/loop.gotest.log" 2>&1 || true
+          GOCACHE="$(mktemp -d)" /usr/bin/time -v -o "$OUT/loop.gotest-cold.time" go test -count=1 ./... >"$OUT/loop.gotest-cold.log" 2>&1 || true
+          /usr/bin/time -v -o "$OUT/loop.golist.time" go list -e -json -deps -test ./... >/dev/null 2>&1 || true
           /usr/bin/time -v -o "$OUT/loop.vxprove.time" vxprove -mutate -prune -oracle 20 -trace-phases -cache "" -o "$OUT/loop.json" ./... >"$OUT/loop.vxprove.log" 2>&1 || true
           vxprove apply -report "$OUT/loop.json" -diff >"$OUT/loop.apply.log" 2>&1 || echo "apply failed: see loop.apply.log" | tee -a "$OUT/summary.md"
           cp "$OUT/loop.before.plan" "$OUT/loop.after.plan"
