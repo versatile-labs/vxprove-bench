@@ -160,6 +160,10 @@ def parse_gorgon():
             section = ln.strip().rstrip(':').lower()
             continue
         m = re.search(r'#(\d+)\s+(\S+?):(\d+):(\d+)\s+\(([^)]*)\)', ln)
+        sv = re.search(r'survived in (\S+?):(\d+):(\d+) \(Operator: ([^)]*)\)', ln)
+        if sv:
+            muts.append(mk(sv.group(1), sv.group(2), sv.group(3), cls_of(sv.group(4)), sv.group(4), 'survived'))
+            continue
         if m and section in ('killed mutants', 'survived mutants'):
             muts.append(mk(m.group(2), m.group(3), m.group(4), cls_of(m.group(5)), m.group(5), 'killed' if section.startswith('killed') else 'survived'))
     if 'table' not in extra and not muts:
@@ -346,7 +350,8 @@ for name, how, fn in peers_meta:
         continue
     if muts is None:
         ran = os.path.exists(os.path.join(OUT, name + '.1.time'))
-        rec['status'] = ('timed out, no partial output' if timedout else 'no parsable output') if ran else 'not run'
+        lg = text(name + '.1.log') or ''
+        rec['status'] = ('timed out, no partial output' if timedout else ('panicked: ' + (re.search(r'panic[^\n]*', lg).group(0)[:80]) if 'panic' in lg else 'no parsable output')) if ran else 'not run'
         say('| %s | %s | | | | | | | | %s | %s | %s |' % (name, rec['status'], fs(tm['wall']), fs(tm['cpu']), fs(tm['rss'])))
         continue
     t = totals_of(muts)
