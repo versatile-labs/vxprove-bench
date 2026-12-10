@@ -178,7 +178,7 @@ jobs:
               return cpu, rss
           
           def vxprove():
-              d = load('vxprove.1.json')
+              d = load('vxprove-all.json') or load('vxprove.1.json')
               ms = (d or {}).get('mutation', {}).get('mutants') if isinstance(d, dict) else None
               if ms is None:
                   return None
@@ -367,6 +367,20 @@ jobs:
             echo "| measured saving | $((b - a)) ms ($(awk -v b="$b" -v a="$a" 'BEGIN{ if (b>0) printf "%.1f", (b-a)*100/b; else print 0 }')%) |"
             echo "| suites failing after prune | $(cat "$OUT"/loop.after.*.fail 2>/dev/null | wc -l) (before: $(cat "$OUT"/loop.before.*.fail 2>/dev/null | wc -l)) |"
           } | tee -a "$GITHUB_STEP_SUMMARY" "$OUT/summary.md"
+          grep -h -- "^--- FAIL: " "$OUT"/loop.after.*.log 2>/dev/null | awk '{print $3}' | sort -u >"$OUT/loop.after.failed" || true
+          if [ -s "$OUT/loop.after.failed" ]; then
+            {
+              echo
+              echo "failures after prune, re-run 30 times on the UNPRUNED code (flaky if any run fails there too):"
+              while read -r t; do
+                pkg=$(grep -l -- "--- FAIL: $t " "$OUT"/loop.after.*.log | head -1 | xargs grep -h -A200 -- "--- FAIL: $t " | grep -m1 -E "^(FAIL|ok)\s" | awk '{print $2}')
+                n=0; for i in $(seq 1 30); do go test -count=1 -run "^$t\$" "$pkg" >/dev/null 2>&1 || n=$((n+1)); done
+                flagged=$(jq -r --arg t "$t" '[.findings[]|select(.test==$t)|.rule]|unique|join(",")' "$OUT/vxprove.1.json" 2>/dev/null)
+                kept=$(jq -r --arg t "$t" '[.mutation.prune.removed[]?|select(.name==$t)]|if length>0 then "REMOVED by prune" else "kept by prune" end' "$OUT/loop.json")
+                echo "- $t ($pkg): fails $n/30 on unpruned code; $kept; vxprove flagged: ${flagged:-none}"
+              done <"$OUT/loop.after.failed"
+            } | tee -a "$GITHUB_STEP_SUMMARY" "$OUT/summary.md"
+          fi
       - if: steps.match.outputs.run == '1' && inputs.replay == 'true'
         name: replay (real bugs from history)
         run: |
