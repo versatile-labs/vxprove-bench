@@ -24,7 +24,7 @@ timeout 3000 "$VX" causal -j 2 -runs 8 -targets 5 -repeat "$R" -speedup "$S" -fo
 : >"$OUT/timing.tsv"
 for i in $(seq 1 "$N"); do
   for v in orig patched; do
-    (cd "$dir" && /usr/bin/time -f "$v %e" -a -o "$OUT/timing.tsv" taskset -c 0,1 "$W/$v.test" -test.run '^Test' -test.count="$R" >/dev/null 2>&1)
+    (cd "$dir" && /usr/bin/time -f "$v %e" -a -o "$OUT/timing.tsv" "$W/$v.test" -test.run '^Test' -test.count="$R" >/dev/null 2>&1)
   done
 done
 python3 -I "$HERE/prof_analyze.py" real "$OUT" "$FUNC"
