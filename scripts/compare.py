@@ -45,7 +45,19 @@ def canon(s):
 
 
 def cls_of(name):
-    s = str(name or '').lower()
+    s = str(name or '').lower().replace('-', '_')
+    if s in ('numbers_incrementer', 'numbers_decrementer', 'const_replacement', 'constant_replacement'):
+        return 'other:diff'
+    if s in ('if_true', 'if_false'):
+        return 'cond'
+    if s.startswith('branch_') or s in ('loop_break', 'loop_condition', 'loop_break_removal', 'invert_loopctrl'):
+        return 'removal' if s.startswith('branch_') else 'loop_control'
+    if s in ('return_zero', 'zero_value_return') or s.startswith('zero_value_return_') or s.endswith('_returns'):
+        return 'return_zero'
+    if s in ('case_swap', 'swap_case_bodies'):
+        return 'case_swap'
+    if s in ('sign_toggle', 'invert_negatives'):
+        return 'invert_negatives'
     exact = {'extreme': 'extreme', 'cond': 'cond', 'boundary': 'boundary', 'arith': 'arith', 'logic': 'logic', 'incdec': 'incdec'}
     if s in exact:
         return exact[s]
