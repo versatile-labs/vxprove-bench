@@ -105,7 +105,7 @@ jobs:
             T=$GREMLINS_TIMEOUT side gremlins 1 gremlins unleash --output "$OUT/gremlins.json"
             side go-mutesting 1 go-mutesting ./...
             printf 'operators:\n  - all\nunit_tests_enabled: true\noutputs:\n  - json:%s\n' "$OUT/gorgon.json" >"$OUT/gorgon.yml"
-            side gorgon 1 gorgon -config="$OUT/gorgon.yml" ./... 2>&1
+            side gorgon 1 gorgon -show-killed -show-survived . 2>&1
           fi
       - if: steps.match.outputs.run == '1' && always()
         name: compare
@@ -426,7 +426,7 @@ jobs:
                 vxprove-matrix) res=$(jq -r '.summary|"candidates \(.deletion_candidates) (\(.deletion_candidate_wall_ms) ms)"' "$OUT/vxprove-matrix.json") ;;
                 gremlins) res=$(grep -E "Killed|Lived|Not covered|Timed out|Mutator coverage|Test efficacy" "$OUT/gremlins.1.log" | tr -s ' ' | tr '\n' ';' | cut -c1-200) ;;
                 go-mutesting) res=$(grep -E "mutation score" "$OUT/go-mutesting.1.log" | tail -1 | cut -c1-200) ;;
-                gorgon) res=$(grep -i -E "score|killed|survived" "$OUT/gorgon.1.log" | tail -3 | tr '\n' ';' | cut -c1-200) ;;
+                gorgon) res=$(awk '/^Mutation Score/{getline; print "score "$1" killed "$2" survived "$3" compile_errors "$4" total "$NF}' "$OUT/gorgon.1.log" | head -1; grep -m1 "VERIFY" "$OUT/gorgon.1.log" | cut -c1-120) ;;
               esac
               to=1800; [ "$s" = gremlins ] && to=$GREMLINS_TIMEOUT
               grep -q "non-zero status 124\|Command terminated by signal\|Exit status: 124" "$OUT"/$s.*.time && res="$res (timed out at $to s)"
