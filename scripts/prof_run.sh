@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -u
 PHASES=${PHASES:-agree,cost,causal}
-TARGET_S=${TARGET_S:-5}
+TARGET_S=${TARGET_S:-15}
+PROBE_S=${PROBE_S:-4}
 HERE=$(cd "$(dirname "$0")" && pwd)
 W=${RUNNER_TEMP:-/tmp}/profw
 mkdir -p "$OUT/agree" "$OUT/probe" "$OUT/causal" "$OUT/cost" "$W"
@@ -13,11 +14,11 @@ pkglist() {
   go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}|{{.Dir}}{{end}}' ./... 2>/dev/null | grep . 
 }
 
-repeat_for() {
-  python3 -I - "$1" "$TARGET_S" <<'PY'
+repeat_cap() {
+  python3 -I - "$1" "$2" <<'PY'
 import sys, math
 w = float(sys.argv[1]); t = float(sys.argv[2])
-print(1 if w >= t else max(1, min(20, math.ceil(t / max(w, 0.02)))))
+print(1 if w >= t else max(1, min(400, math.ceil(t / max(w, 0.005)))))
 PY
 }
 
@@ -33,26 +34,37 @@ agree_pkg() {
   e=$(now); w=$(python3 -I -c "print($e-$s)")
   echo "$w" >"$OUT/agree/$id.w1"
   if python3 -I -c "import sys; sys.exit(0 if $w < 90 else 1)"; then :; else echo "$id too-slow $w" >>"$OUT/skips.txt"; return; fi
-  local R; R=$(repeat_for "$w"); echo "$R" >"$OUT/agree/$id.R"
-  for tag in A B; do
-    (cd "$dir" && tm "$OUT/agree/$id.$tag.time" timeout 600 "$bin" -test.run '^Test' -test.count="$R" -test.cpuprofile="$OUT/agree/$id.$tag.cpu" >"$OUT/agree/$id.$tag.log" 2>&1)
-  done
-  tm "$OUT/agree/$id.vx.time" timeout 1200 "$VX" tests -j 2 -repeat "$R" -top 25 -pprof "$OUT/agree/$id.vx.pb.gz" -format json -o "$OUT/agree/$id.vx.json" "$pkg" >"$OUT/agree/$id.vx.log" 2>&1
-  if [ "$R" -gt 1 ]; then
-    timeout 1200 "$VX" tests -j 2 -repeat 1 -top 25 -pprof "$OUT/agree/$id.vx1.pb.gz" -format json -o "$OUT/agree/$id.vx1.json" "$pkg" >"$OUT/agree/$id.vx1.log" 2>&1
+  local Rp; Rp=$(repeat_cap "$w" "$PROBE_S"); echo "$Rp" >"$OUT/agree/$id.Rp"
+  local big=0
+  python3 -I -c "import sys; sys.exit(0 if $w >= 0.05 else 1)" && big=1
+  local R=1
+  if [ "$big" = 1 ]; then
+    R=$(repeat_cap "$w" "$TARGET_S"); echo "$R" >"$OUT/agree/$id.R"
+    for tag in A B; do
+      (cd "$dir" && tm "$OUT/agree/$id.$tag.time" timeout 900 "$bin" -test.run '^Test' -test.count="$R" -test.cpuprofile="$OUT/agree/$id.$tag.cpu" >"$OUT/agree/$id.$tag.log" 2>&1)
+    done
+    tm "$OUT/agree/$id.vx.time" timeout 1800 "$VX" tests -j 2 -repeat "$R" -top 25 -pprof "$OUT/agree/$id.vx.pb.gz" -format json -o "$OUT/agree/$id.vx.json" "$pkg" >"$OUT/agree/$id.vx.log" 2>&1
+    if [ "$R" -gt 1 ]; then
+      timeout 1200 "$VX" tests -j 2 -repeat 1 -top 25 -pprof "$OUT/agree/$id.vx1.pb.gz" -format json -o "$OUT/agree/$id.vx1.json" "$pkg" >"$OUT/agree/$id.vx1.log" 2>&1
+    fi
+    echo "$Rp" >"$OUT/agree/$id.Rp"
+  else
+    echo 1 >"$OUT/agree/$id.R"
   fi
   if has probe || has agree; then
-    local hot; hot=$(python3 -I "$HERE/prof_analyze.py" hot "$OUT/agree/$id.A.cpu" "$pkg")
-    timeout 1800 "$VX" probe -j 2 -runs 3 -repeat "$R" -format json -o "$OUT/probe/$id.all.json" "$pkg" >"$OUT/probe/$id.all.log" 2>&1
-    timeout 1800 "$VX" probe -exact -j 2 -runs 3 -repeat "$R" -format json -o "$OUT/probe/$id.all-exact.json" "$pkg" >"$OUT/probe/$id.all-exact.log" 2>&1
-    if [ -n "$hot" ]; then
-      timeout 1800 "$VX" probe -j 2 -runs 3 -repeat "$R" -only "$hot" -format json -o "$OUT/probe/$id.hot.json" "$pkg" >"$OUT/probe/$id.hot.log" 2>&1
-      timeout 1800 "$VX" probe -exact -j 2 -runs 3 -repeat "$R" -only "$hot" -format json -o "$OUT/probe/$id.hot-exact.json" "$pkg" >"$OUT/probe/$id.hot-exact.log" 2>&1
+    timeout 1800 "$VX" probe -j 2 -runs 3 -repeat "$Rp" -format json -o "$OUT/probe/$id.all.json" "$pkg" >"$OUT/probe/$id.all.log" 2>&1
+    if [ "$big" = 1 ]; then
+      local hot; hot=$(python3 -I "$HERE/prof_analyze.py" hot "$OUT/agree/$id.A.cpu" "$pkg")
+      timeout 1800 "$VX" probe -exact -j 2 -runs 3 -repeat "$Rp" -format json -o "$OUT/probe/$id.all-exact.json" "$pkg" >"$OUT/probe/$id.all-exact.log" 2>&1
+      if [ -n "$hot" ]; then
+        timeout 1800 "$VX" probe -j 2 -runs 3 -repeat "$Rp" -only "$hot" -format json -o "$OUT/probe/$id.hot.json" "$pkg" >"$OUT/probe/$id.hot.log" 2>&1
+        timeout 1800 "$VX" probe -exact -j 2 -runs 3 -repeat "$Rp" -only "$hot" -format json -o "$OUT/probe/$id.hot-exact.json" "$pkg" >"$OUT/probe/$id.hot-exact.log" 2>&1
+      fi
     fi
   fi
-  if has causal; then
-    if python3 -I -c "import sys; sys.exit(0 if 0.4 <= $w <= 30 else 1)"; then
-      timeout 3000 "$VX" causal -j 2 -runs 6 -targets 3 -repeat "$R" -format json -o "$OUT/causal/$id.json" "$pkg" >"$OUT/causal/$id.log" 2>&1
+  if has causal && [ "$big" = 1 ]; then
+    if python3 -I -c "import sys; sys.exit(0 if 0.3 <= $w <= 30 else 1)"; then
+      timeout 3000 "$VX" causal -j 2 -runs 6 -targets 3 -repeat "$Rp" -format json -o "$OUT/causal/$id.json" "$pkg" >"$OUT/causal/$id.log" 2>&1
     fi
   fi
 }

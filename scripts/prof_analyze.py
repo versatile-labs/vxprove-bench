@@ -166,7 +166,7 @@ def attribution(vx_path, flat):
     return out
 
 
-def few_samples(probe, samples):
+def few_samples(probe, samples, scale):
     by = {}
     for k, v in samples.items():
         n = norm(k)
@@ -175,7 +175,7 @@ def few_samples(probe, samples):
     for p in probe["funcs"]:
         s = by.get(p["name"], 0)
         if s < 5:
-            under.append({"func": p["name"], "calls": p["calls"], "total_ns": p["total_ns"], "samples": s})
+            under.append({"func": p["name"], "calls": int(p["calls"] * scale), "total_ns": int(p["total_ns"] * scale), "samples": s})
     return {"probed_called": len(probe["funcs"]), "under5": len(under), "zero": sum(1 for u in under if u["samples"] == 0), "examples": sorted(under, key=lambda u: -u["calls"])[:5]}
 
 
@@ -195,11 +195,12 @@ def cmd_report(out):
             continue
         w1 = float(read_text(os.path.join(ag, pid + ".w1"), "0") or 0)
         R = int(read_text(os.path.join(ag, pid + ".R"), "1") or 1)
+        Rp = int(read_text(os.path.join(ag, pid + ".Rp"), "1") or 1)
         A = top(os.path.join(ag, pid + ".A.cpu"), "cpu")
         B = top(os.path.join(ag, pid + ".B.cpu"), "cpu")
         V = top(os.path.join(ag, pid + ".vx.pb.gz"), "cpu")
         fa, fb, fv = flat_only(A), flat_only(B), flat_only(V)
-        row = {"id": pid, "pkg": pkg, "w1_s": w1, "repeat": R, "cpu_ns": {"A": sum(fa.values()), "B": sum(fb.values()), "vx": sum(fv.values())}}
+        row = {"id": pid, "pkg": pkg, "w1_s": w1, "repeat": R, "probe_repeat": Rp, "cpu_ns": {"A": sum(fa.values()), "B": sum(fb.values()), "vx": sum(fv.values())}}
         row["ab"] = compare(fa, fb)
         row["avx"] = compare(fa, fv)
         row["bvx"] = compare(fb, fv)
@@ -230,7 +231,7 @@ def cmd_report(out):
                     samples = {}
                     for k, v in top(os.path.join(ag, pid + ".A.cpu"), "samples").items():
                         samples[k] = v[0]
-                    row["few_samples"] = few_samples(p, samples)
+                    row["few_samples"] = few_samples(p, samples, R / max(Rp, 1))
                     row["probe_top"] = [{"func": f["name"], "calls": f["calls"], "total_ns": f["total_ns"]} for f in p["funcs"][:5]]
             elif os.path.exists(os.path.join(pr, f"{pid}.{kind}.log")):
                 row["probe_" + kind.replace("-", "_") + "_error"] = read_text(os.path.join(pr, f"{pid}.{kind}.log"))[-300:]
