@@ -12,7 +12,7 @@ on:
         description: Measured runs per side
         default: '3'
       peers:
-        description: Run the peer tools too
+        description: Peers to run (true = all, false = none, or a comma list such as gorgon)
         default: 'true'
       loop:
         description: Run the closed loop (find, prove, apply, measure)
@@ -101,12 +101,10 @@ jobs:
           side vxprove-warm 1 vxprove -mutate -cache "$RUNNER_TEMP/vxcache" -o "$OUT/vxprove-warm.json" ./...
           side vxprove-matrix 1 vxprove -mutate -matrix -cache "" -o "$OUT/vxprove-matrix.json" ./...
           side vxprove-all 1 vxprove -mutate -operators all -cache "" -o "$OUT/vxprove-all.json" ./...
-          if [ "${{ inputs.peers }}" = "true" ]; then
-            T=$GREMLINS_TIMEOUT side gremlins 1 gremlins unleash --output "$OUT/gremlins.json"
-            side go-mutesting 1 go-mutesting ./...
-            printf 'operators:\n  - all\nunit_tests_enabled: true\noutputs:\n  - json:%s\n' "$OUT/gorgon.json" >"$OUT/gorgon.yml"
-            side gorgon 1 gorgon -show-killed -show-survived . 2>&1
-          fi
+          P="${{ inputs.peers }}"; [ "$P" = "true" ] && P="gremlins,go-mutesting,gorgon"
+          case ",$P," in *,gremlins,*) T=$GREMLINS_TIMEOUT side gremlins 1 gremlins unleash --output "$OUT/gremlins.json" ;; esac
+          case ",$P," in *,go-mutesting,*) side go-mutesting 1 go-mutesting ./... ;; esac
+          case ",$P," in *,gorgon,*) side gorgon 1 gorgon -show-killed -show-survived . 2>&1 ;; esac
       - if: steps.match.outputs.run == '1' && always()
         name: compare
         working-directory: ${{ runner.temp }}/corpus
