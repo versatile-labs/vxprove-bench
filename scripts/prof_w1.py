@@ -34,6 +34,7 @@ def raw_samples(path):
     types = []
     samples = []
     locs = {}
+    cur = None
     sec = ""
     for i, l in enumerate(lines):
         if l.startswith("Samples:"):
@@ -56,7 +57,12 @@ def raw_samples(path):
         elif sec == "l":
             m = re.match(r"^\s+(\d+): 0x[0-9a-f]+ M=\d+ (\S+)", l)
             if m:
-                locs[int(m.group(1))] = m.group(2)
+                cur = int(m.group(1))
+                locs[cur] = [m.group(2)]
+            elif cur is not None:
+                m2 = re.match(r"^\s+(\S+) \S+:\d+:\d+ s=\d+", l)
+                if m2:
+                    locs[cur].append(m2.group(1))
     return types, samples, locs
 
 
@@ -69,9 +75,11 @@ def prof_total_flat(path, col):
     flat = {}
     for vals, stack in samples:
         v = vals[idx]
+        if any("testing.runTests.func1" in locs.get(i, []) for i in stack):
+            continue
         total += v
         if stack:
-            fn = locs.get(stack[0], "?")
+            fn = locs.get(stack[0], ["?"])[0]
             flat[fn] = flat.get(fn, 0) + v
     return total, flat
 
@@ -201,7 +209,12 @@ def phase_alloc():
             os.remove(f)
         run(["go", "test", "-count=1", "-run", "^%s$" % t["name"], "-memprofile", f, "-memprofilerate", "1", imp], 900)
         nat = prof_total_flat(f, "alloc_space")[0] if os.path.exists(f) else 0
-        rows.append({"test": imp + "." + t["name"], "vx": t["alloc_bytes"], "native": nat, "overhead": overhead[imp], "native_net": max(nat - overhead[imp], 0)})
+        f2 = os.path.join(OUT, "t2.mem")
+        if os.path.exists(f2):
+            os.remove(f2)
+        run(["go", "test", "-count=2", "-run", "^%s$" % t["name"], "-memprofile", f2, "-memprofilerate", "1", imp], 900)
+        nat2 = prof_total_flat(f2, "alloc_space")[0] if os.path.exists(f2) else 0
+        rows.append({"test": imp + "." + t["name"], "vx": t["alloc_bytes"], "native": nat, "overhead": overhead[imp], "native_net": max(nat - overhead[imp], 0), "native_steady": max(nat2 - nat, 0)})
     res["agree"] = rows
     walls = {"alloc": [], "noalloc": [], "isolate": []}
     for _ in range(3):
