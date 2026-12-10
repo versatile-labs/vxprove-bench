@@ -62,7 +62,7 @@ jobs:
             chmod +x "$RUNNER_TEMP/bin/$label/vxprove"
           done
           test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
-          { echo "nproc: $(nproc)"; lscpu | grep -E 'Model name' || true; go version; } | tee "$OUT/runner.txt"
+          { echo "nproc: $(nproc) pinned: $(taskset -c 0,1 nproc)"; lscpu | grep -E 'Model name' || true; go version; } | tee "$OUT/runner.txt"
       - if: steps.match.outputs.run == '1'
         name: corpus
         run: |
@@ -82,7 +82,7 @@ jobs:
               rc=0
               prof=""; [ "$run" = 1 ] && prof="-cpuprofile $OUT/$label.$run.pprof"
               # shellcheck disable=SC2086
-              /usr/bin/time -v -o "$OUT/$label.$run.time" timeout 3000 "$RUNNER_TEMP/bin/$label/vxprove" -mutate -operators all -cache "" -trace-phases $prof $flags -o "$OUT/$label.$run.json" ./... >"$OUT/$label.$run.log" 2>&1 </dev/null || rc=$?
+              /usr/bin/time -v -o "$OUT/$label.$run.time" timeout 3000 taskset -c 0,1 "$RUNNER_TEMP/bin/$label/vxprove" -mutate -operators all -cache "" -trace-phases $prof $flags -o "$OUT/$label.$run.json" ./... >"$OUT/$label.$run.log" 2>&1 </dev/null || rc=$?
               echo "$rc" >"$OUT/$label.$run.rc"
             done
           done
