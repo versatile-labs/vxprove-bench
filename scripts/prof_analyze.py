@@ -256,8 +256,75 @@ def flat_only_agg(d):
     return d
 
 
+def mann_whitney_p(x, y):
+    n1, n2 = len(x), len(y)
+    allv = sorted([(v, 0) for v in x] + [(v, 1) for v in y])
+    ranks = [0.0] * len(allv)
+    ties = 0.0
+    i = 0
+    while i < len(allv):
+        j = i
+        while j + 1 < len(allv) and allv[j + 1][0] == allv[i][0]:
+            j += 1
+        for k in range(i, j + 1):
+            ranks[k] = (i + j) / 2 + 1
+        t = j - i + 1
+        ties += t ** 3 - t
+        i = j + 1
+    r1 = sum(r for r, (_, g) in zip(ranks, allv) if g == 0)
+    u1 = r1 - n1 * (n1 + 1) / 2
+    mu = n1 * n2 / 2
+    n = n1 + n2
+    sd = math.sqrt(n1 * n2 / 12 * ((n + 1) - ties / (n * (n - 1))))
+    if sd == 0:
+        return 1.0
+    z = (abs(u1 - mu) - 0.5) / sd
+    return math.erfc(max(z, 0) / math.sqrt(2))
+
+
+def cmd_speedup(orig, patched):
+    j = read_json(orig)
+    fo = j["probes"][0]["funcs"][0] if j and j.get("probes") and j["probes"][0]["funcs"] else None
+    jp = read_json(patched)
+    fp = jp["probes"][0]["funcs"][0] if jp and jp.get("probes") and jp["probes"][0]["funcs"] else None
+    if not fo or not fp:
+        print("0.5")
+        return
+    s = 1 - (fp["total_ns"] / fp["calls"]) / (fo["total_ns"] / fo["calls"])
+    print(f"{min(max(s, 0.05), 0.95):.3f}")
+
+
+def cmd_real(out, func):
+    t = {"orig": [], "patched": []}
+    for line in read_text(os.path.join(out, "timing.tsv")).splitlines():
+        v, w = line.split()
+        t[v].append(float(w))
+    mo, mp = statistics.median(t["orig"]), statistics.median(t["patched"])
+    real = 100 * (1 - mp / mo)
+    res = {"func": func, "orig_median_s": mo, "patched_median_s": mp, "real_gain_pct": real, "p": mann_whitney_p(t["orig"], t["patched"]), "n": len(t["orig"]), "orig": t["orig"], "patched": t["patched"]}
+    res["s_real"] = float(read_text(os.path.join(out, "s_real.txt"), "0") or 0)
+    cj = read_json(os.path.join(out, "causal.json"))
+    if cj and cj.get("causal"):
+        for e in cj["causal"][0]["effects"]:
+            if norm(e["func"]) == func or e["func"] == func:
+                res["predicted"] = e
+        res["causal_effects"] = cj["causal"][0]["effects"]
+    pj = read_json(os.path.join(out, "probe.orig.json"))
+    res["orig_probe"] = pj["probes"][0]["funcs"][:1] if pj and pj.get("probes") else None
+    pj = read_json(os.path.join(out, "probe.patched.json"))
+    res["patched_probe"] = pj["probes"][0]["funcs"][:1] if pj and pj.get("probes") else None
+    res["orig_rc"] = read_text(os.path.join(out, "orig.rc"))
+    res["patched_rc"] = read_text(os.path.join(out, "patched.rc"))
+    json.dump(res, open(os.path.join(out, "real.json"), "w"), indent=1)
+    print(json.dumps({k: v for k, v in res.items() if k not in ("orig", "patched", "causal_effects")}))
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "hot":
         cmd_hot(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == "speedup":
+        cmd_speedup(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == "real":
+        cmd_real(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == "report":
         cmd_report(sys.argv[2])

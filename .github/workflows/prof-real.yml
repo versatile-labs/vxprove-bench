@@ -1,0 +1,76 @@
+name: prof-real
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the vxprof binary
+        required: true
+      repo:
+        description: Repository owner/name
+        required: true
+      sha:
+        description: Pinned commit
+        required: true
+      pkg:
+        description: Import path of the package holding the target
+        required: true
+      func:
+        description: Qualified function name as vxprof prints it
+        required: true
+      patch:
+        description: Patch file under scripts/patches
+        required: true
+      target_s:
+        description: Seconds of test work that -repeat aims for
+        default: '5'
+      runs:
+        description: Interleaved timing runs per side
+        default: '15'
+permissions:
+  contents: read
+jobs:
+  real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: bench
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/vxprof"
+          test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
+      - name: corpus
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 1 "https://github.com/${{ inputs.repo }}" "${{ inputs.sha }}" && git checkout -q FETCH_HEAD
+          go mod download
+      - name: measure
+        working-directory: ${{ runner.temp }}/corpus
+        env:
+          PKG: ${{ inputs.pkg }}
+          FUNC: ${{ inputs.func }}
+          PATCH: ${{ inputs.patch }}
+          TARGET_S: ${{ inputs.target_s }}
+          N: ${{ inputs.runs }}
+        run: |
+          export VX="$RUNNER_TEMP/bin/vxprof"
+          bash "$GITHUB_WORKSPACE/bench/scripts/prof_real.sh"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-${{ github.run_id }}
+          path: out
+          retention-days: 30
