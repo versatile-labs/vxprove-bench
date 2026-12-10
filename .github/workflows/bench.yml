@@ -5,6 +5,9 @@ on:
       tag:
         description: Release tag holding the vxprove binary
         required: true
+      bin:
+        description: Release asset holding the binary (vxprove, or vxaudit for the renamed build)
+        default: vxprove
       corpora:
         description: Regex over the corpus names (empty = all)
         default: ''
@@ -96,7 +99,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxprove -D "$RUNNER_TEMP/bin"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p "${{ inputs.bin }}" -D "$RUNNER_TEMP/bin"
+          [ "${{ inputs.bin }}" = vxprove ] || mv "$RUNNER_TEMP/bin/${{ inputs.bin }}" "$RUNNER_TEMP/bin/vxprove"
           chmod +x "$RUNNER_TEMP/bin/vxprove"
           GOBIN="$RUNNER_TEMP/bin" go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0
           GOBIN="$RUNNER_TEMP/bin" go install github.com/aclfe/gorgon/cmd/gorgon@a31d40605c1c63a6beb48a41fc2f15e6969ce41e || echo "gorgon does not build" | tee -a "$OUT/runner.txt"
