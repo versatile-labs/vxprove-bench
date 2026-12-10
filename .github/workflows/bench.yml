@@ -13,7 +13,10 @@ on:
         default: '3'
       peers:
         description: Peers to run (all = gremlins, gorgon and go-mutesting; false = none; or a comma list such as gorgon,gremlins; true is an alias of all)
-        default: 'all'
+        default: 'false'
+      baseline_run:
+        description: Frozen peer baseline, comma list of run ids; their stored gremlins, gorgon and go-mutesting output is compared instead of rerunning the peers (peers must be false)
+        default: ''
       loop:
         description: Run the closed loop (find, prove, apply, measure)
         default: 'true'
@@ -31,6 +34,7 @@ on:
         default: core
 permissions:
   contents: read
+  actions: read
 jobs:
   bench:
     runs-on: ubuntu-latest
@@ -124,6 +128,22 @@ jobs:
           side vxprove-warm 1 vxprove -mutate -cache "$RUNNER_TEMP/vxcache" -o "$OUT/vxprove-warm.json" ./...
           side vxprove-matrix 1 vxprove -mutate -matrix -cache "" -o "$OUT/vxprove-matrix.json" ./...
           side vxprove-all 1 vxprove -mutate -operators all -cache "" -o "$OUT/vxprove-all.json" ./...
+      - if: steps.match.outputs.run == '1' && inputs.peers == 'false' && inputs.baseline_run != ''
+        name: peers from the frozen baseline (no rerun)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(echo "${{ inputs.baseline_run }}" | tr ',' ' '); do
+            d="$RUNNER_TEMP/baseline-$id"
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -n "bench-${{ matrix.name }}" -D "$d" 2>/dev/null || continue
+            for peer in gremlins gorgon go-mutesting; do
+              ls "$OUT/$peer".* >/dev/null 2>&1 && continue
+              ls "$d/$peer".* >/dev/null 2>&1 || continue
+              cp "$d/$peer".* "$OUT/" 2>/dev/null
+              [ "$peer" = go-mutesting ] && cp "$d"/go-mutesting-xt.build.log "$OUT/" 2>/dev/null
+              echo "$peer from run $id" | tee -a "$OUT/baseline.txt"
+            done
+          done
       - if: steps.match.outputs.run == '1' && inputs.peers != 'false'
         name: peers (once per repository)
         working-directory: ${{ runner.temp }}/corpus
