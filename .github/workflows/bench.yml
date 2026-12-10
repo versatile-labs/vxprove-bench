@@ -340,12 +340,10 @@ jobs:
           go list ./... | awk '{print $1}' >"$OUT/loop.before.plan"
           for run in $(seq 1 "${{ inputs.runs }}"); do suite before "$run"; done
           /usr/bin/time -v -o "$OUT/loop.vxprove.time" vxprove -mutate -prune -oracle 20 -cache "" -o "$OUT/loop.json" ./... >"$OUT/loop.vxprove.log" 2>&1 || true
-          jq -r 'select(.mutation.prune.proven) | .mutation.prune.removed // [] | group_by(.package)[] | "\(.[0].package) ^(\(map(.name)|join("|")))$"' "$OUT/loop.json" >"$OUT/loop.skip"
-          while read -r pkg; do
-            rx=$(awk -v p="$pkg" '$1==p {print $2}' "$OUT/loop.skip")
-            echo "$pkg $rx"
-          done <"$OUT/loop.before.plan" >"$OUT/loop.after.plan"
+          vxprove apply -report "$OUT/loop.json" -diff >"$OUT/loop.apply.log" 2>&1 || echo "apply failed: see loop.apply.log" | tee -a "$OUT/summary.md"
+          cp "$OUT/loop.before.plan" "$OUT/loop.after.plan"
           for run in $(seq 1 "${{ inputs.runs }}"); do suite after "$run"; done
+          git checkout -q -- . && git clean -qfd
           med() { sort -n | awk '{a[NR]=$1} END {print a[int((NR+1)/2)]}'; }
           b=$(med <"$OUT/loop.before.ms"); a=$(med <"$OUT/loop.after.ms")
           {
