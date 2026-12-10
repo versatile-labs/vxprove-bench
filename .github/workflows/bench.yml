@@ -17,29 +17,45 @@ on:
       loop:
         description: Run the closed loop (find, prove, apply, measure)
         default: 'true'
+      corpus:
+        description: 'Corpus group: core (uuid, cobra, zap), large (ten large repositories) or all'
+        type: choice
+        options: [core, large, all]
+        default: core
 permissions:
   contents: read
 jobs:
   bench:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {name: uuid, size: small, repo: google/uuid, sha: 2d3c2a9cc518326daf99a383f07c4d3c44317e4d}
-          - {name: cobra, size: medium, repo: spf13/cobra, sha: adbc8813901bba65827259daa8e22ff94ec1f30e}
-          - {name: zap, size: large, repo: uber-go/zap, sha: 4892335e05f14bce8a98a69a577fcf3844a42623}
+          - {name: uuid, group: core, size: small, repo: google/uuid, sha: 2d3c2a9cc518326daf99a383f07c4d3c44317e4d}
+          - {name: cobra, group: core, size: medium, repo: spf13/cobra, sha: adbc8813901bba65827259daa8e22ff94ec1f30e}
+          - {name: zap, group: core, size: large, repo: uber-go/zap, sha: 4892335e05f14bce8a98a69a577fcf3844a42623}
+          - {name: gin, group: large, size: large, repo: gin-gonic/gin, sha: 73726dc606796a025971fe451f0aa6f1b9b847f6}
+          - {name: chi, group: large, size: medium, repo: go-chi/chi, sha: 3a33ba578e0dd93444e0ff386cc26e665d92e31e}
+          - {name: echo, group: large, size: large, repo: labstack/echo, sha: 59aacddc4a13904b8a80a76f1ec838c495b5feca}
+          - {name: viper, group: large, size: large, repo: spf13/viper, sha: 394040caccbdf5821fa6839386a35f0fb1b1ee9e}
+          - {name: golang-lru, group: large, size: medium, repo: hashicorp/golang-lru, sha: d8515860cebc7b25ff2d29fada3f10a43611c28b}
+          - {name: prometheus-common, group: large, size: medium, repo: prometheus/common, sha: 261004127306ec7d79df97ee04ab87e894502d4b}
+          - {name: logrus, group: large, size: medium, repo: sirupsen/logrus, sha: 6d6a132bc03324d4ceb78e1b927f995d014cda20}
+          - {name: testify, group: large, size: medium, repo: stretchr/testify, sha: 959dbdacf1533e155162811ea90c90117a420463}
+          - {name: mux, group: large, size: medium, repo: gorilla/mux, sha: b4617d0b9670ad14039b2739167fd35a60f557c5}
+          - {name: validator, group: large, size: large, repo: go-playground/validator, sha: 19397f2388e436535f8705c7f8eae3521d9b4e6e}
     name: ${{ matrix.size }} ${{ matrix.name }}
     env:
       GOWORK: 'off'
       GOTOOLCHAIN: auto
       OUT: ${{ github.workspace }}/out
+      GREMLINS_TIMEOUT: ${{ matrix.group == 'large' && '5400' || '1800' }}
     steps:
       - name: match
         id: match
         run: |
-          if [ -z "${{ inputs.corpora }}" ] || echo "${{ matrix.name }}" | grep -Eq "${{ inputs.corpora }}"; then echo "run=1" >>"$GITHUB_OUTPUT"; fi
+          if { [ "${{ inputs.corpus }}" = all ] || [ "${{ inputs.corpus }}" = "${{ matrix.group }}" ]; } && { [ -z "${{ inputs.corpora }}" ] || echo "${{ matrix.name }}" | grep -Eq "${{ inputs.corpora }}"; }; then echo "run=1" >>"$GITHUB_OUTPUT"; fi
       - if: steps.match.outputs.run == '1'
         uses: actions/setup-go@v5
         with:
@@ -73,7 +89,7 @@ jobs:
           side() {
             name=$1; run=$2; shift 2
             git checkout -q -- . && git clean -qfd
-            /usr/bin/time -v -o "$OUT/$name.$run.time" timeout 1800 "$@" >"$OUT/$name.$run.log" 2>&1 || true
+            /usr/bin/time -v -o "$OUT/$name.$run.time" timeout "${T:-1800}" "$@" >"$OUT/$name.$run.log" 2>&1 || true
           }
           for run in $(seq 1 "${{ inputs.runs }}"); do
             side vxprove "$run" vxprove -mutate -cache "" -o "$OUT/vxprove.$run.json" ./...
@@ -83,10 +99,10 @@ jobs:
           side vxprove-matrix 1 vxprove -mutate -matrix -cache "" -o "$OUT/vxprove-matrix.json" ./...
           side vxprove-all 1 vxprove -mutate -operators all -cache "" -o "$OUT/vxprove-all.json" ./...
           if [ "${{ inputs.peers }}" = "true" ]; then
-            side gremlins 1 gremlins unleash --output "$OUT/gremlins.json"
+            T=$GREMLINS_TIMEOUT side gremlins 1 gremlins unleash --output "$OUT/gremlins.json"
             side go-mutesting 1 go-mutesting ./...
-            printf 'outputs:\n  - json:%s\n' "$OUT/gorgon.json" >"$OUT/gorgon.yml"
-            side gorgon 1 gorgon -config "$OUT/gorgon.yml" ./...
+            printf 'operators:\n  - all\nunit_tests_enabled: true\noutputs:\n  - json:%s\n' "$OUT/gorgon.json" >"$OUT/gorgon.yml"
+            side gorgon 1 gorgon -config="$OUT/gorgon.yml" ./... 2>&1
           fi
       - if: steps.match.outputs.run == '1' && always()
         name: compare
@@ -145,6 +161,19 @@ jobs:
                   s = s * 60 + float(part)
               return s
 
+          def timed(name):
+              try:
+                  with open(os.path.join(OUT, name + '.1.time'), encoding='utf-8', errors='replace') as f:
+                      txt = f.read()
+              except OSError:
+                  return None, None
+              u = re.search(r'User time \(seconds\): ([\d.]+)', txt)
+              k = re.search(r'System time \(seconds\): ([\d.]+)', txt)
+              r = re.search(r'Maximum resident set size \(kbytes\): (\d+)', txt)
+              cpu = float(u.group(1)) + float(k.group(1)) if u and k else None
+              rss = int(r.group(1)) / 1024 if r else None
+              return cpu, rss
+          
           def vxprove():
               d = load('vxprove.1.json')
               ms = (d or {}).get('mutation', {}).get('mutants') if isinstance(d, dict) else None
@@ -235,16 +264,17 @@ jobs:
 
           say('## Peer comparison (run 1 of each tool)')
           say()
-          say('| tool | machine output | mutants | killed | survived | not covered | timed out | score (killed/viable) | wall s | mutants/s |')
-          say('|---|---|---|---|---|---|---|---|---|---|')
+          say('| tool | machine output | mutants | killed | survived | not covered | timed out | score (killed/viable) | wall s | cpu s | peak RSS MiB | mutants/s |')
+          say('|---|---|---|---|---|---|---|---|---|---|---|---|')
           rows = [('vxprove', 'JSON (-o)', vx, vx_wall)] + [(n, how, fn(), wall(n)) for n, how, fn in peers]
           for name, how, muts, w in rows:
+              cpu, rss = timed(name)
               if muts is None:
-                  say('| %s | %s | no parsable output | | | | | | %s | |' % (name, how, fmt_s(w)))
+                  say('| %s | %s | no parsable output | | | | | | %s | %s | %s | |' % (name, how, fmt_s(w), fmt_s(cpu), fmt_s(rss)))
                   continue
               s = stats(muts)
               rate = s['n'] / w if w else None
-              say('| %s | %s | %d | %d | %d | %d | %d | %s%% | %s | %s |' % (name, how, s['n'], s['killed'], s['survived'], s['not_covered'], s['timed_out'], fmt_s(s['score']), fmt_s(w), fmt_s(rate)))
+              say('| %s | %s | %d | %d | %d | %d | %d | %s%% | %s | %s | %s | %s |' % (name, how, s['n'], s['killed'], s['survived'], s['not_covered'], s['timed_out'], fmt_s(s['score']), fmt_s(w), fmt_s(cpu), fmt_s(rss), fmt_s(rate)))
           if vx_summary.get('mutation_score') is not None:
               say()
               say('vxprove reported mutation_score: %s' % vx_summary.get('mutation_score'))
@@ -358,7 +388,8 @@ jobs:
                 go-mutesting) res=$(grep -E "mutation score" "$OUT/go-mutesting.1.log" | tail -1 | cut -c1-200) ;;
                 gorgon) res=$(grep -i -E "score|killed|survived" "$OUT/gorgon.1.log" | tail -3 | tr '\n' ';' | cut -c1-200) ;;
               esac
-              grep -q "Command terminated by signal\|Exit status: 124" "$OUT"/$s.*.time && res="$res (timed out at 1800 s)"
+              to=1800; [ "$s" = gremlins ] && to=$GREMLINS_TIMEOUT
+              grep -q "non-zero status 124\|Command terminated by signal\|Exit status: 124" "$OUT"/$s.*.time && res="$res (timed out at $to s)"
               echo "| $s | $(wall $s) | $(cpu $s) | $(rss $s) | $res |"
             done
           } | tee -a "$GITHUB_STEP_SUMMARY" "$OUT/summary.md"
