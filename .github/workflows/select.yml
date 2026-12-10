@@ -19,7 +19,7 @@ on:
         default: '3'
       map_every:
         description: Commits that share one recorded impact map
-        default: '5'
+        default: '1'
       levers:
         description: Levers of the timed selection (none, dead, decl, nongo, all, or a comma list)
         default: all
@@ -93,7 +93,7 @@ jobs:
         name: prune
         working-directory: ${{ runner.temp }}/corpus
         run: |
-          timeout 9000 vxaudit -mutate -prune -cache "" -o "$OUT/prune.json" ./... >"$OUT/prune.log" 2>&1 || echo "prune did not finish" | tee -a "$OUT/runner.txt"
+          timeout 5400 vxaudit -mutate -prune -cache "" -o "$OUT/prune.json" ./... >"$OUT/prune.log" 2>&1 || echo "prune did not finish" | tee -a "$OUT/runner.txt"
           git checkout -q -- . && git clean -qfd
           if jq -e '.mutation.prune.proven == true' "$OUT/prune.json" >/dev/null 2>&1; then
             echo "prune proven: $(jq '.mutation.prune.removed|length' "$OUT/prune.json") tests removable" | tee -a "$OUT/runner.txt"
@@ -105,8 +105,8 @@ jobs:
         working-directory: ${{ runner.temp }}/corpus
         run: |
           P=""; [ -f "$OUT/prune.json" ] && P="-prune $OUT/prune.json"
-          vxaudit select -measure "${{ inputs.commits }}" -runs "${{ inputs.runs }}" -map-every "${{ inputs.map_every }}" -levers "${{ inputs.levers }}" -lever-sets "${{ inputs.lever_sets }}" $P -report "$OUT/select.json" ./... >"$OUT/select.md" 2>"$OUT/select.log" || echo "measure failed" | tee -a "$OUT/runner.txt"
-          sed "s/^### .*: /### ${{ matrix.name }}: /" "$OUT/select.md" | tee -a "$GITHUB_STEP_SUMMARY"
+          timeout 15000 vxaudit select -measure "${{ inputs.commits }}" -runs "${{ inputs.runs }}" -map-every "${{ inputs.map_every }}" -levers "${{ inputs.levers }}" -lever-sets "${{ inputs.lever_sets }}" $P -report "$OUT/select.json" ./... >"$OUT/select.md" 2>"$OUT/select.log" || echo "measure failed" | tee -a "$OUT/runner.txt"
+          sed "s/^### .*: /### ${{ matrix.name }}: /" "$OUT/select.md" | tee -a "$GITHUB_STEP_SUMMARY" || true
       - if: steps.match.outputs.run == '1' && always()
         uses: actions/upload-artifact@v4
         with:
