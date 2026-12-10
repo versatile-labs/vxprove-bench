@@ -166,7 +166,20 @@ def attribution(vx_path, flat):
     return out
 
 
-def few_samples(probe, samples, scale):
+def accuracy(sampled, exact):
+    ex = {f["name"]: f["total_ns"] for f in exact["funcs"] if f["total_ns"] >= 1e6}
+    ratios = []
+    for f in sampled["funcs"]:
+        e = ex.get(f["name"])
+        if e and f["total_ns"] > 0:
+            ratios.append(f["total_ns"] / e)
+    if not ratios:
+        return None
+    errs = sorted(abs(r - 1) for r in ratios)
+    return {"n": len(ratios), "median_abs_err": statistics.median(errs), "p90_abs_err": errs[int(0.9 * (len(errs) - 1))]}
+
+
+def few_samples(probe, samples, scale, cum):
     by = {}
     for k, v in samples.items():
         n = norm(k)
@@ -176,7 +189,11 @@ def few_samples(probe, samples, scale):
         s = by.get(p["name"], 0)
         if s < 5:
             under.append({"func": p["name"], "calls": int(p["calls"] * scale), "total_ns": int(p["total_ns"] * scale), "samples": s})
-    return {"probed_called": len(probe["funcs"]), "under5": len(under), "zero": sum(1 for u in under if u["samples"] == 0), "examples": sorted(under, key=lambda u: -u["calls"])[:5]}
+    bc = {}
+    for k, v in cum.items():
+        bc[norm(k)] = bc.get(norm(k), 0) + v
+    under_cum = sum(1 for p in probe["funcs"] if bc.get(p["name"], 0) < 5)
+    return {"probed_called": len(probe["funcs"]), "under5": len(under), "zero": sum(1 for u in under if u["samples"] == 0), "under5_cum": under_cum, "examples": sorted(under, key=lambda u: -u["calls"])[:5]}
 
 
 def cmd_report(out):
@@ -228,10 +245,13 @@ def cmd_report(out):
                 p = j["probes"][0]
                 row["probe_" + kind.replace("-", "_")] = {"base_ms": p["base_ms"], "probed_ms": p["probed_ms"], "overhead_pct": p["overhead_pct"], "funcs": len(p["funcs"])}
                 if kind == "all":
-                    samples = {}
+                    samples, cumsamples = {}, {}
                     for k, v in top(os.path.join(ag, pid + ".A.cpu"), "samples").items():
-                        samples[k] = v[0]
-                    row["few_samples"] = few_samples(p, samples, R / max(Rp, 1))
+                        samples[k], cumsamples[k] = v
+                    row["few_samples"] = few_samples(p, samples, R / max(Rp, 1), cumsamples)
+                    ex = read_json(os.path.join(pr, f"{pid}.all-exact.json"))
+                    if ex and ex.get("probes"):
+                        row["probe_accuracy"] = accuracy(p, ex["probes"][0])
                     row["probe_top"] = [{"func": f["name"], "calls": f["calls"], "total_ns": f["total_ns"]} for f in p["funcs"][:5]]
             elif os.path.exists(os.path.join(pr, f"{pid}.{kind}.log")):
                 row["probe_" + kind.replace("-", "_") + "_error"] = read_text(os.path.join(pr, f"{pid}.{kind}.log"))[-300:]
@@ -247,6 +267,7 @@ def cmd_report(out):
     for n in (1, 2, 3):
         cost.setdefault("gotest", []).append(read_time(os.path.join(out, "cost", f"gotest.{n}.time")))
         cost.setdefault("vxprof", []).append(read_time(os.path.join(out, "cost", f"vxprof.{n}.time")))
+        cost.setdefault("vxprof_noalloc", []).append(read_time(os.path.join(out, "cost", f"vxprof-noalloc.{n}.time")))
     summary = {"repo": repo, "packages": rows, "skips": skips, "cost": cost}
     with open(os.path.join(out, "summary.json"), "w") as f:
         json.dump(summary, f, indent=1)

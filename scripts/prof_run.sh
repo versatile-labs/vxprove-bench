@@ -38,7 +38,7 @@ agree_pkg() {
   local big=0
   python3 -I -c "import sys; sys.exit(0 if $w >= 0.05 else 1)" && big=1
   local R=1
-  if [ "$big" = 1 ]; then
+  if [ "$big" = 1 ] && has agree; then
     R=$(repeat_cap "$w" "$TARGET_S"); echo "$R" >"$OUT/agree/$id.R"
     for tag in A B; do
       (cd "$dir" && tm "$OUT/agree/$id.$tag.time" timeout 900 "$bin" -test.run '^Test' -test.count="$R" -test.cpuprofile="$OUT/agree/$id.$tag.cpu" >"$OUT/agree/$id.$tag.log" 2>&1)
@@ -53,7 +53,7 @@ agree_pkg() {
   fi
   if has probe || has agree; then
     timeout 1800 "$VX" probe -j 2 -runs 3 -repeat "$Rp" -format json -o "$OUT/probe/$id.all.json" "$pkg" >"$OUT/probe/$id.all.log" 2>&1
-    if [ "$big" = 1 ]; then
+    if [ "$big" = 1 ] && [ -f "$OUT/agree/$id.A.cpu" ]; then
       local hot; hot=$(python3 -I "$HERE/prof_analyze.py" hot "$OUT/agree/$id.A.cpu" "$pkg")
       timeout 1800 "$VX" probe -exact -j 2 -runs 3 -repeat "$Rp" -format json -o "$OUT/probe/$id.all-exact.json" "$pkg" >"$OUT/probe/$id.all-exact.log" 2>&1
       if [ -n "$hot" ]; then
@@ -64,7 +64,7 @@ agree_pkg() {
   fi
   if has causal && [ "$big" = 1 ]; then
     if python3 -I -c "import sys; sys.exit(0 if 0.3 <= $w <= 30 else 1)"; then
-      timeout 3000 "$VX" causal -j 2 -runs 6 -targets 3 -repeat "$Rp" -format json -o "$OUT/causal/$id.json" "$pkg" >"$OUT/causal/$id.log" 2>&1
+      timeout 3000 "$VX" causal -j 2 -runs 10 -targets 3 -repeat "$Rp" -format json -o "$OUT/causal/$id.json" "$pkg" >"$OUT/causal/$id.log" 2>&1
     fi
   fi
 }
@@ -91,6 +91,7 @@ SH
     tm "$OUT/cost/gotest.$n.time" timeout 3000 "$W/gotest_all.sh" "$W"
     tm "$OUT/cost/vxprof.$n.time" timeout 3000 "$VX" tests -repeat 1 -top 10 -pprof "$W/all.pb.gz" -format json -o "$OUT/cost/all.json" ./... >"$OUT/cost/vxprof.$n.log" 2>&1
     echo $? >"$OUT/cost/vxprof.$n.rc"
+    tm "$OUT/cost/vxprof-noalloc.$n.time" timeout 3000 "$VX" tests -no-alloc -repeat 1 -top 10 -pprof "$W/all2.pb.gz" -format json -o "$OUT/cost/all2.json" ./... >"$OUT/cost/vxprof-noalloc.$n.log" 2>&1
   done
 fi
 exit 0
