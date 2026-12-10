@@ -76,9 +76,11 @@ jobs:
             /usr/bin/time -v -o "$OUT/$name.$run.time" timeout 1800 "$@" >"$OUT/$name.$run.log" 2>&1 || true
           }
           for run in $(seq 1 "${{ inputs.runs }}"); do
-            side vxprove "$run" vxprove -mutate -o "$OUT/vxprove.$run.json" ./...
+            side vxprove "$run" vxprove -mutate -cache "" -o "$OUT/vxprove.$run.json" ./...
           done
-          side vxprove-matrix 1 vxprove -mutate -matrix -o "$OUT/vxprove-matrix.json" ./...
+          vxprove -mutate -cache "$RUNNER_TEMP/vxcache" -o /dev/null ./... >/dev/null 2>&1 || true
+          side vxprove-warm 1 vxprove -mutate -cache "$RUNNER_TEMP/vxcache" -o "$OUT/vxprove-warm.json" ./...
+          side vxprove-matrix 1 vxprove -mutate -matrix -cache "" -o "$OUT/vxprove-matrix.json" ./...
           if [ "${{ inputs.peers }}" = "true" ]; then
             side gremlins 1 gremlins unleash
             side go-mutesting 1 go-mutesting ./...
@@ -100,7 +102,7 @@ jobs:
           }
           go list ./... | awk '{print $1}' >"$OUT/loop.before.plan"
           for run in $(seq 1 "${{ inputs.runs }}"); do suite before "$run"; done
-          /usr/bin/time -v -o "$OUT/loop.vxprove.time" vxprove -mutate -prune -oracle 20 -o "$OUT/loop.json" ./... >"$OUT/loop.vxprove.log" 2>&1 || true
+          /usr/bin/time -v -o "$OUT/loop.vxprove.time" vxprove -mutate -prune -oracle 20 -cache "" -o "$OUT/loop.json" ./... >"$OUT/loop.vxprove.log" 2>&1 || true
           jq -r '.mutation.prune.removed // [] | group_by(.package)[] | "\(.[0].package) ^(\(map(.name)|join("|")))$"' "$OUT/loop.json" >"$OUT/loop.skip"
           while read -r pkg; do
             rx=$(awk -v p="$pkg" '$1==p {print $2}' "$OUT/loop.skip")
@@ -139,10 +141,11 @@ jobs:
             echo
             echo "| side | wall s | cpu s | rss MiB | result |"
             echo "|---|---|---|---|---|"
-            for s in vxprove vxprove-matrix gremlins go-mutesting gorgon; do
+            for s in vxprove vxprove-warm vxprove-matrix gremlins go-mutesting gorgon; do
               ls "$OUT"/$s.*.time >/dev/null 2>&1 || continue
               case $s in
                 vxprove) res=$(jq -r '.summary|"mutants \(.mutants) killed \(.killed) survived \(.survived) score \(.mutation_score*1000|floor/10)%"' "$OUT/vxprove.1.json") ;;
+                vxprove-warm) res=$(jq -r '"cache hits \(.mutation.cache_hits) of \(.summary.mutants)"' "$OUT/vxprove-warm.json") ;;
                 vxprove-matrix) res=$(jq -r '.summary|"candidates \(.deletion_candidates) (\(.deletion_candidate_wall_ms) ms)"' "$OUT/vxprove-matrix.json") ;;
                 gremlins) res=$(grep -E "Killed|Lived|Not covered|Timed out|Mutator coverage|Test efficacy" "$OUT/gremlins.1.log" | tr -s ' ' | tr '\n' ';' | cut -c1-200) ;;
                 go-mutesting) res=$(grep -E "mutation score" "$OUT/go-mutesting.1.log" | tail -1 | cut -c1-200) ;;
