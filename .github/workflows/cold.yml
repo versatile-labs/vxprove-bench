@@ -76,6 +76,7 @@ jobs:
         env:
           VARIANTS: ${{ inputs.variants }}
         run: |
+          ( while sleep 45; do date -u; ps -eo pid,ppid,etime,%cpu,rss,args --sort=-etime | grep -v " ps -eo" | head -14; done >>"$OUT/ps.log" 2>&1 ) &
           for run in $(seq 1 "${{ inputs.runs }}"); do
             echo "$VARIANTS" | tr '|' '\n' | while IFS=, read -r label tag flags; do
               git checkout -q -- . && git clean -qfd
