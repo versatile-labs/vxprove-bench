@@ -20,6 +20,10 @@ on:
       replay:
         description: Replay real bug fixes from each repository history (ground truth)
         default: 'false'
+      perf:
+        description: Run the performance rules with measured proof (vxprove -perf -perf-prove)
+        type: boolean
+        default: false
       corpus:
         description: 'Corpus group: core (uuid, cobra, zap), large (ten large repositories) or all'
         type: choice
@@ -377,6 +381,19 @@ jobs:
               done <"$OUT/loop.after.failed"
             } | tee -a "$GITHUB_STEP_SUMMARY" "$OUT/summary.md"
           fi
+      - if: steps.match.outputs.run == '1' && inputs.perf
+        name: perf (static rules and measured proof)
+        working-directory: ${{ runner.temp }}/corpus
+        run: |
+          git checkout -q -- . && git clean -qfd
+          /usr/bin/time -v -o "$OUT/perf.time" timeout 5400 vxprove -perf -perf-prove -cache "" -o "$OUT/perf.json" ./... >"$OUT/perf.log" 2>&1 || true
+          git checkout -q -- . && git clean -qfd
+          {
+            echo
+            echo "#### performance rules: ${{ matrix.repo }}"
+            echo
+            jq -r '"- findings: \([.findings[]|select(.rule|test("^VXP20"))]|length), proven patches: \((.perf // [])|length)"' "$OUT/perf.json" 2>/dev/null || echo "perf produced no output (see perf.log)"
+          } | tee -a "$GITHUB_STEP_SUMMARY" "$OUT/summary.md"
       - if: steps.match.outputs.run == '1' && inputs.replay == 'true'
         name: replay (real bugs from history)
         run: |
