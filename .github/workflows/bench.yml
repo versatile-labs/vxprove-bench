@@ -82,10 +82,215 @@ jobs:
           side vxprove-warm 1 vxprove -mutate -cache "$RUNNER_TEMP/vxcache" -o "$OUT/vxprove-warm.json" ./...
           side vxprove-matrix 1 vxprove -mutate -matrix -cache "" -o "$OUT/vxprove-matrix.json" ./...
           if [ "${{ inputs.peers }}" = "true" ]; then
-            side gremlins 1 gremlins unleash
+            side gremlins 1 gremlins unleash --output "$OUT/gremlins.json"
             side go-mutesting 1 go-mutesting ./...
-            side gorgon 1 gorgon ./...
+            printf 'outputs:\n  - json:%s\n' "$OUT/gorgon.json" >"$OUT/gorgon.yml"
+            side gorgon 1 gorgon -config "$OUT/gorgon.yml" ./...
           fi
+      - if: steps.match.outputs.run == '1' && always()
+        name: compare
+        working-directory: ${{ runner.temp }}/corpus
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from collections import Counter
+
+          OUT = os.environ['OUT']
+          ROOT = os.getcwd()
+          SINKS = [p for p in (os.environ.get('GITHUB_STEP_SUMMARY'), os.path.join(OUT, 'summary.md')) if p]
+          lines = []
+
+          def say(s=''):
+              lines.append(s)
+
+          def norm(p):
+              p = (p or '').strip()
+              if not p:
+                  return ''
+              if os.path.isabs(p) and p.startswith(ROOT + os.sep):
+                  p = p[len(ROOT) + 1:]
+              return os.path.normpath(p)
+
+          def canon(s):
+              s = re.sub(r'[\s\-]+', '_', str(s or '').strip().lower())
+              if s == 'killed':
+                  return 'killed'
+              if s in ('lived', 'live', 'survived'):
+                  return 'survived'
+              if s in ('not_covered', 'notcovered', 'untested'):
+                  return 'not_covered'
+              if s in ('timed_out', 'timedout', 'timeout'):
+                  return 'timed_out'
+              return 'other'
+
+          def load(name):
+              try:
+                  with open(os.path.join(OUT, name), encoding='utf-8') as f:
+                      return json.load(f)
+              except (OSError, ValueError):
+                  return None
+
+          def wall(name):
+              try:
+                  with open(os.path.join(OUT, name + '.1.time'), encoding='utf-8', errors='replace') as f:
+                      txt = f.read()
+              except OSError:
+                  return None
+              m = re.search(r'Elapsed \(wall clock\)[^\n]*?\):\s*([\d:.]+)', txt)
+              if not m:
+                  return None
+              s = 0.0
+              for part in m.group(1).split(':'):
+                  s = s * 60 + float(part)
+              return s
+
+          def vxprove():
+              d = load('vxprove.1.json')
+              ms = (d or {}).get('mutation', {}).get('mutants') if isinstance(d, dict) else None
+              if ms is None:
+                  return None
+              return [{'file': norm(m.get('file')), 'line': int(m.get('line') or 0), 'fn': m.get('function') or '', 'status': canon(m.get('status'))} for m in ms]
+
+          def gremlins():
+              d = load('gremlins.json')
+              if not isinstance(d, dict) or 'files' not in d:
+                  return None
+              return [{'file': norm(f.get('file_name')), 'line': int(m.get('line') or 0), 'fn': '', 'status': canon(m.get('status'))} for f in d['files'] or [] for m in f.get('mutations') or []]
+
+          def gorgon():
+              d = load('gorgon.json')
+              if not isinstance(d, dict) or 'mutants' not in d:
+                  return None
+              return [{'file': norm(m.get('file')), 'line': int(m.get('line') or 0), 'fn': '', 'status': canon(m.get('status'))} for m in d['mutants'] or []]
+
+          def gomutesting():
+              try:
+                  with open(os.path.join(OUT, 'go-mutesting.1.log'), encoding='utf-8', errors='replace') as f:
+                      src = f.read().splitlines()
+              except OSError:
+                  return None
+              out, path, line_no = [], '', 0
+              for i, ln in enumerate(src):
+                  if ln.startswith('--- ') and i + 1 < len(src) and src[i + 1].startswith('+++ '):
+                      path, line_no = norm(ln[4:].split('\t')[0]), 0
+                  elif ln.startswith('@@ -') and path:
+                      m = re.match(r'@@ -(\d+)', ln)
+                      line_no = int(m.group(1)) if m else 0
+                  m = re.match(r'(PASS|FAIL|SKIP) "', ln)
+                  if m:
+                      st = {'PASS': 'killed', 'FAIL': 'survived', 'SKIP': 'other'}[m.group(1)]
+                      loc = st == 'survived'
+                      out.append({'file': path if loc else '', 'line': line_no if loc else 0, 'fn': '', 'status': st})
+                      path, line_no = '', 0
+              return out or None
+
+          def stats(muts):
+              c = Counter(m['status'] for m in muts)
+              viable = c['killed'] + c['survived'] + c['not_covered'] + c['timed_out']
+              return {'n': len(muts), 'killed': c['killed'], 'survived': c['survived'], 'not_covered': c['not_covered'], 'timed_out': c['timed_out'], 'score': 100.0 * c['killed'] / viable if viable else None}
+
+          def build_index(muts):
+              fns = {}
+              for m in muts:
+                  if m['fn']:
+                      cur = fns.setdefault(m['file'], {})
+                      cur[m['fn']] = min(cur.get(m['fn'], m['line']), m['line'])
+              return {f: sorted((ln, fn) for fn, ln in d.items()) for f, d in fns.items()}
+
+          def locate(idx, file, line):
+              found = None
+              for start, fn in idx.get(file, []):
+                  if start <= line:
+                      found = fn
+                  else:
+                      break
+              return found if line > 0 else None
+
+          def weak(muts, idx):
+              keys = {}
+              for m in muts:
+                  if m['status'] != 'survived':
+                      continue
+                  fn = m['fn'] or locate(idx, m['file'], m['line'])
+                  mapped = bool(fn)
+                  k = (m['file'], fn if mapped else 'unmapped:%d' % m['line'])
+                  keys.setdefault(k, (m['line'], mapped))
+              return keys
+
+          def fmt_s(v):
+              return '-' if v is None else '%.2f' % v
+
+          vx = vxprove()
+          vx_wall = wall('vxprove')
+          vx_idx = build_index(vx) if vx else {}
+          vx_weak = weak(vx, vx_idx) if vx else {}
+          vx_summary = (load('vxprove.1.json') or {}).get('summary') or {}
+
+          peers = [
+              ('gremlins', 'gremlins unleash --output (JSON)', gremlins),
+              ('go-mutesting', 'text log, no JSON flag (parsed PASS/FAIL + diff hunks)', gomutesting),
+              ('gorgon', 'gorgon -config with outputs: json (JSON)', gorgon),
+          ]
+
+          say('## Peer comparison (run 1 of each tool)')
+          say()
+          say('| tool | machine output | mutants | killed | survived | not covered | timed out | score (killed/viable) | wall s | mutants/s |')
+          say('|---|---|---|---|---|---|---|---|---|---|')
+          rows = [('vxprove', 'JSON (-o)', vx, vx_wall)] + [(n, how, fn(), wall(n)) for n, how, fn in peers]
+          for name, how, muts, w in rows:
+              if muts is None:
+                  say('| %s | %s | no parsable output | | | | | | %s | |' % (name, how, fmt_s(w)))
+                  continue
+              s = stats(muts)
+              rate = s['n'] / w if w else None
+              say('| %s | %s | %d | %d | %d | %d | %d | %s%% | %s | %s |' % (name, how, s['n'], s['killed'], s['survived'], s['not_covered'], s['timed_out'], fmt_s(s['score']), fmt_s(w), fmt_s(rate)))
+          if vx_summary.get('mutation_score') is not None:
+              say()
+              say('vxprove reported mutation_score: %s' % vx_summary.get('mutation_score'))
+
+          for name, how, fn in peers:
+              muts = fn()
+              w = wall(name)
+              say()
+              say('### weak code: vxprove vs %s' % name)
+              if muts is None:
+                  say('- no parsable output (wall %s s)' % fmt_s(w))
+                  continue
+              pk = weak(muts, vx_idx)
+              V, P = set(vx_weak), set(pk)
+              both, only_p, only_v = V & P, P - V, V - P
+              union = V | P
+              agree = 100.0 * len(both) / len(union) if union else None
+              unmapped = sum(1 for k in pk if k[1].startswith('unmapped:'))
+              say('| both flag | only %s | only vxprove | agreement (both / union) | unmapped %s survivors |' % (name, name))
+              say('|---|---|---|---|---|')
+              say('| %d | %d | %d | %s%% | %d |' % (len(both), len(only_p), len(only_v), fmt_s(agree), unmapped))
+              say()
+              say('possible vxprove misses (only %s, up to 10):' % name)
+              for k in sorted(only_p)[:10]:
+                  say('- `%s:%d` (%s survivor in function %s)' % (k[0], pk[k][0], name, k[1]))
+              if not only_p:
+                  say('- none')
+              say('only vxprove (up to 10):')
+              for k in sorted(only_v)[:10]:
+                  say('- `%s:%d` function %s (vxprove survived, %s killed or unmapped)' % (k[0], vx_weak[k][0], k[1], name))
+              if not only_v:
+                  say('- none')
+              if vx_wall and w:
+                  r = w / vx_wall
+                  speed = ('vxprove %.1fx faster' % r) if r >= 1 else ('vxprove %.1fx slower' % (1 / r))
+                  speed += ' (wall %.0f s vs %.0f s)' % (vx_wall, w)
+              else:
+                  speed = 'wall time missing'
+              say()
+              say('**verdict %s:** %s; weak-code agreement %s.' % (name, speed, '%.0f%%' % agree if agree is not None else 'n/a'))
+
+          text = '\n'.join(lines) + '\n'
+          print(text)
+          for p in SINKS:
+              with open(p, 'a', encoding='utf-8') as f:
+                  f.write(text)
+          PY
       - if: steps.match.outputs.run == '1' && inputs.loop == 'true'
         name: loop (find, prove, apply, measure)
         working-directory: ${{ runner.temp }}/corpus
