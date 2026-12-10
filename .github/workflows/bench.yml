@@ -132,9 +132,10 @@ jobs:
             name=$1; run=$2; shift 2
             git checkout -q -- . && git clean -qfd
             rc=0
-            /usr/bin/time -v -o "$OUT/$name.$run.time" timeout "${T:-1800}" "$@" >"$OUT/$name.$run.log" 2>&1 || rc=$?
+            /usr/bin/time -v -o "$OUT/$name.$run.time" timeout -k 60 "${T:-1800}" "$@" >"$OUT/$name.$run.log" 2>&1 || rc=$?
             echo "$rc" >"$OUT/$name.$run.rc"
           }
+          trap '' TERM HUP
           P="${{ inputs.peers }}"; { [ "$P" = "all" ] || [ "$P" = "true" ]; } && P="gremlins,gorgon,go-mutesting"
           case ",$P," in *,gremlins,*)
             T=$((GREMLINS_TIMEOUT + 420)) side gremlins 1 timeout -s INT --kill-after=300 "$GREMLINS_TIMEOUT" gremlins unleash --output "$OUT/gremlins.json" ;;
