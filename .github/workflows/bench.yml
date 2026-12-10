@@ -30,6 +30,9 @@ on:
         description: Run the performance rules with measured proof (vxprove -perf -perf-prove)
         type: boolean
         default: false
+      measure:
+        description: Run the measured sides (mutation runs and parity); false goes straight to the loop and the replay
+        default: 'true'
       depth:
         description: Commits of history fetched for the measured corpus (1 = the tip only; pinning needs history)
         default: '1'
@@ -117,7 +120,7 @@ jobs:
           git fetch -q --depth "${{ inputs.depth }}" "https://github.com/${{ matrix.repo }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
           go mod download
           go test -count=1 ./... >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests; vxprove excludes them from selection" | tee -a "$OUT/runner.txt"
-      - if: steps.match.outputs.run == '1'
+      - if: steps.match.outputs.run == '1' && inputs.measure != 'false'
         name: measure
         working-directory: ${{ runner.temp }}/corpus
         env:
@@ -192,7 +195,7 @@ jobs:
             fi ;;
           esac
           git checkout -q -- . && git clean -qfd
-      - if: steps.match.outputs.run == '1' && always()
+      - if: steps.match.outputs.run == '1' && inputs.measure != 'false' && always()
         name: compare
         working-directory: ${{ runner.temp }}/corpus
         env:
