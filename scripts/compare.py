@@ -332,6 +332,8 @@ for name, how, fn in peers_meta:
     tm = timing(name)
     muts, extra = fn()
     rec = {'how': how, **tm}
+    if text(name + '.variant'):
+        rec['variant'] = text(name + '.variant').strip()
     result['peers'][name] = rec
     timedout = tm['rc'] in (124, 137, 143)
     if isinstance(extra, dict) and extra.get('unsupported'):
