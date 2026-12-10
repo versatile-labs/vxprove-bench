@@ -43,15 +43,17 @@ agree_pkg() {
     for tag in A B; do
       (cd "$dir" && tm "$OUT/agree/$id.$tag.time" timeout 900 "$bin" -test.run '^Test' -test.count="$R" -test.cpuprofile="$OUT/agree/$id.$tag.cpu" >"$OUT/agree/$id.$tag.log" 2>&1)
     done
-    tm "$OUT/agree/$id.vx.time" timeout 1800 "$VX" tests -j 2 -repeat "$R" -top 25 -pprof "$OUT/agree/$id.vx.pb.gz" -format json -o "$OUT/agree/$id.vx.json" "$pkg" >"$OUT/agree/$id.vx.log" 2>&1
+    tm "$OUT/agree/$id.vx.time" timeout 1800 "$VX" tests -isolate -no-alloc -j 2 -repeat "$R" -top 25 -pprof "$OUT/agree/$id.vx.pb.gz" -format json -o "$OUT/agree/$id.vx.json" "$pkg" >"$OUT/agree/$id.vx.log" 2>&1
+    tm "$OUT/agree/$id.lab.time" timeout 1800 "$VX" tests -j 1 -repeat "$R" -top 25 -pprof "$OUT/agree/$id.lab.pb.gz" -format json -o "$OUT/agree/$id.lab.json" "$pkg" >"$OUT/agree/$id.lab.log" 2>&1
+    tm "$OUT/agree/$id.lab2.time" timeout 1800 "$VX" tests -j 1 -repeat "$R" -top 25 -pprof "$OUT/agree/$id.lab2.pb.gz" -format json -o "$OUT/agree/$id.lab2.json" "$pkg" >"$OUT/agree/$id.lab2.log" 2>&1
     if [ "$R" -gt 1 ]; then
-      timeout 1200 "$VX" tests -j 2 -repeat 1 -top 25 -pprof "$OUT/agree/$id.vx1.pb.gz" -format json -o "$OUT/agree/$id.vx1.json" "$pkg" >"$OUT/agree/$id.vx1.log" 2>&1
+      timeout 1200 "$VX" tests -j 1 -repeat 1 -top 25 -pprof "$OUT/agree/$id.vx1.pb.gz" -format json -o "$OUT/agree/$id.vx1.json" "$pkg" >"$OUT/agree/$id.vx1.log" 2>&1
     fi
     echo "$Rp" >"$OUT/agree/$id.Rp"
   else
     echo 1 >"$OUT/agree/$id.R"
   fi
-  if has probe || has agree; then
+  if has probe; then
     timeout 1800 "$VX" probe -j 2 -runs 3 -repeat "$Rp" -format json -o "$OUT/probe/$id.all.json" "$pkg" >"$OUT/probe/$id.all.log" 2>&1
     if [ "$big" = 1 ] && [ -f "$OUT/agree/$id.A.cpu" ]; then
       local hot; hot=$(python3 -I "$HERE/prof_analyze.py" hot "$OUT/agree/$id.A.cpu" "$pkg")
@@ -89,9 +91,12 @@ SH
   chmod +x "$W/gotest_all.sh"
   for n in 1 2 3; do
     tm "$OUT/cost/gotest.$n.time" timeout 3000 "$W/gotest_all.sh" "$W"
-    tm "$OUT/cost/vxprof.$n.time" timeout 3000 "$VX" tests -repeat 1 -top 10 -pprof "$W/all.pb.gz" -format json -o "$OUT/cost/all.json" ./... >"$OUT/cost/vxprof.$n.log" 2>&1
-    echo $? >"$OUT/cost/vxprof.$n.rc"
-    tm "$OUT/cost/vxprof-noalloc.$n.time" timeout 3000 "$VX" tests -no-alloc -repeat 1 -top 10 -pprof "$W/all2.pb.gz" -format json -o "$OUT/cost/all2.json" ./... >"$OUT/cost/vxprof-noalloc.$n.log" 2>&1
+    tm "$OUT/cost/iso.$n.time" timeout 3000 "$VX" tests -isolate -no-alloc -repeat 1 -top 10 -pprof "$W/all.pb.gz" -format json -o "$OUT/cost/iso.json" ./... >"$OUT/cost/iso.$n.log" 2>&1
+    echo $? >"$OUT/cost/iso.$n.rc"
+    tm "$OUT/cost/lab1.$n.time" timeout 3000 "$VX" tests -j 1 -repeat 1 -top 10 -pprof "$W/all2.pb.gz" -format json -o "$OUT/cost/lab1.json" ./... >"$OUT/cost/lab1.$n.log" 2>&1
+    echo $? >"$OUT/cost/lab1.$n.rc"
+    tm "$OUT/cost/lab.$n.time" timeout 3000 "$VX" tests -repeat 1 -top 10 -pprof "$W/all3.pb.gz" -format json -o "$OUT/cost/lab.json" ./... >"$OUT/cost/lab.$n.log" 2>&1
+    echo $? >"$OUT/cost/lab.$n.rc"
   done
 fi
 exit 0

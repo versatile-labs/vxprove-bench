@@ -196,6 +196,32 @@ def few_samples(probe, samples, scale, cum):
     return {"probed_called": len(probe["funcs"]), "under5": len(under), "zero": sum(1 for u in under if u["samples"] == 0), "under5_cum": under_cum, "examples": sorted(under, key=lambda u: -u["calls"])[:5]}
 
 
+def attribution_match(iso, lab, min_ns=2e7, n=5):
+    if not iso or not lab:
+        return None
+    it = {t["package"] + "." + t["name"]: t for t in iso.get("tests") or []}
+    lt = {t["package"] + "." + t["name"]: t for t in lab.get("tests") or []}
+    lost = [k for k in it if k not in lt]
+    js, top1, big, zero = [], 0, 0, 0
+    for k, a in it.items():
+        b = lt.get(k)
+        if not b or a["cpu_ns"] < min_ns:
+            continue
+        big += 1
+        if b["cpu_ns"] == 0:
+            zero += 1
+        ta = [norm(f["name"]) for f in (a.get("top_cpu") or [])][:n]
+        tb = [norm(f["name"]) for f in (b.get("top_cpu") or [])][:n]
+        j = jaccard(ta, tb)
+        if j is not None:
+            js.append(j)
+        if ta and tb and ta[0] == tb[0]:
+            top1 += 1
+    cpu_i = sum(t["cpu_ns"] for t in it.values())
+    cpu_l = sum(t["cpu_ns"] for t in lt.values())
+    return {"tests_iso": len(it), "tests_lab": len(lt), "lost": lost, "big": big, "big_zero_in_lab": zero, "top5_jaccard_median": statistics.median(js) if js else None, "top1_match": top1, "cpu_iso_ns": cpu_i, "cpu_lab_ns": cpu_l, "shared_ns": sum(t["cpu_ns"] for t in lab.get("shared") or [])}
+
+
 def cmd_report(out):
     pkgs = []
     for line in read_text(os.path.join(out, "pkgs.txt")).splitlines():
@@ -205,7 +231,7 @@ def cmd_report(out):
     skips = read_text(os.path.join(out, "skips.txt")).splitlines()
     skipped = {s.split()[0] for s in skips}
     rows = []
-    agg = {"A": {}, "B": {}, "vx": {}}
+    agg = {"A": {}, "B": {}, "vx": {}, "lab": {}}
     for pid, pkg in pkgs:
         ag = os.path.join(out, "agree")
         if pid in skipped and not os.path.exists(os.path.join(ag, pid + ".A.cpu")):
@@ -217,12 +243,20 @@ def cmd_report(out):
         B = top(os.path.join(ag, pid + ".B.cpu"), "cpu")
         V = top(os.path.join(ag, pid + ".vx.pb.gz"), "cpu")
         fa, fb, fv = flat_only(A), flat_only(B), flat_only(V)
+        fl = flat_only(top(os.path.join(ag, pid + ".lab.pb.gz"), "cpu"))
+        fl2 = flat_only(top(os.path.join(ag, pid + ".lab2.pb.gz"), "cpu"))
         row = {"id": pid, "pkg": pkg, "w1_s": w1, "repeat": R, "probe_repeat": Rp, "cpu_ns": {"A": sum(fa.values()), "B": sum(fb.values()), "vx": sum(fv.values())}}
         row["ab"] = compare(fa, fb)
         row["avx"] = compare(fa, fv)
         row["bvx"] = compare(fb, fv)
         row["own_ab"] = compare(own_only(fa), own_only(fb), 5)
         row["own_avx"] = compare(own_only(fa), own_only(fv), 5)
+        row["alab"] = compare(fa, fl)
+        row["blab"] = compare(fb, fl)
+        row["lablab"] = compare(fl, fl2)
+        row["vxlab"] = compare(fv, fl)
+        row["cpu_ns"]["lab"] = sum(fl.values())
+        row["attr_match"] = attribution_match(read_json(os.path.join(ag, pid + ".vx.json")), read_json(os.path.join(ag, pid + ".lab.json")))
         row["top_a"] = ranked(fa, 10)
         row["top_vx"] = ranked(fv, 10)
         if R > 1:
@@ -230,10 +264,10 @@ def cmd_report(out):
             fv1 = flat_only(top(os.path.join(ag, pid + ".vx1.pb.gz"), "cpu"))
             row["r1_avx"] = compare(fa0, fv1)
             row["r1_cpu_ns"] = {"A0": sum(fa0.values()), "vx1": sum(fv1.values())}
-        for key, f in (("A", fa), ("B", fb), ("vx", fv)):
+        for key, f in (("A", fa), ("B", fb), ("vx", fv), ("lab", fl)):
             for k, v in f.items():
                 agg[key][k] = agg[key].get(k, 0) + v
-        row["time"] = {t: read_time(os.path.join(ag, f"{pid}.{t}.time")) for t in ("A", "B", "vx")}
+        row["time"] = {t: read_time(os.path.join(ag, f"{pid}.{t}.time")) for t in ("A", "B", "vx", "lab", "lab2")}
         row["vx_tests"] = len((read_json(os.path.join(ag, pid + ".vx.json")) or {}).get("tests") or [])
         row["vx_failed_tests"] = sum(1 for t in ((read_json(os.path.join(ag, pid + ".vx.json")) or {}).get("tests") or []) if not t.get("passed"))
         if sum(fv.values()) >= 2e8:
@@ -262,12 +296,13 @@ def cmd_report(out):
             row["causal_error"] = read_text(os.path.join(out, "causal", pid + ".log"))[-300:]
         rows.append(row)
     fa, fb, fv = (flat_only_agg(agg[k]) for k in ("A", "B", "vx"))
-    repo = {"ab": compare(fa, fb), "avx": compare(fa, fv), "top_a": ranked(fa, 10), "top_vx": ranked(fv, 10), "cpu_ns": {"A": sum(fa.values()), "B": sum(fb.values()), "vx": sum(fv.values())}}
+    fl = agg["lab"]
+    repo = {"ab": compare(fa, fb), "avx": compare(fa, fv), "alab": compare(fa, fl), "top_a": ranked(fa, 10), "top_vx": ranked(fv, 10), "cpu_ns": {"A": sum(fa.values()), "B": sum(fb.values()), "vx": sum(fv.values())}}
     cost = {}
     for n in (1, 2, 3):
         cost.setdefault("gotest", []).append(read_time(os.path.join(out, "cost", f"gotest.{n}.time")))
-        cost.setdefault("vxprof", []).append(read_time(os.path.join(out, "cost", f"vxprof.{n}.time")))
-        cost.setdefault("vxprof_noalloc", []).append(read_time(os.path.join(out, "cost", f"vxprof-noalloc.{n}.time")))
+        for k in ("iso", "lab1", "lab"):
+            cost.setdefault(k, []).append(read_time(os.path.join(out, "cost", f"{k}.{n}.time")))
     summary = {"repo": repo, "packages": rows, "skips": skips, "cost": cost}
     with open(os.path.join(out, "summary.json"), "w") as f:
         json.dump(summary, f, indent=1)
