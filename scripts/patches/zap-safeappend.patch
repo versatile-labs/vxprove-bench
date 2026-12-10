@@ -1,0 +1,24 @@
+diff --git i/zapcore/json_encoder.go w/zapcore/json_encoder.go
+index 9685169..a1943c9 100644
+--- i/zapcore/json_encoder.go
++++ w/zapcore/json_encoder.go
+@@ -544,7 +544,7 @@ func safeAppendStringLike[S []byte | string](
+ 			last = i
+ 		} else {
+ 			// Character < RuneSelf is a single-byte UTF-8 rune.
+-			if s[i] >= 0x20 && s[i] != '\\' && s[i] != '"' {
++			if jsonSafeASCII[s[i]] {
+ 				// No escaping necessary.
+ 				// Skip over this character and continue.
+ 				i++
+@@ -581,3 +581,10 @@ func safeAppendStringLike[S []byte | string](
+ 	// add remaining
+ 	appendTo(buf, s[last:])
+ }
++
++var jsonSafeASCII = func() (t [utf8.RuneSelf]bool) {
++	for c := 0x20; c < utf8.RuneSelf; c++ {
++		t[c] = c != '\\' && c != '"'
++	}
++	return t
++}()

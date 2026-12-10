@@ -1,0 +1,26 @@
+diff --git i/assert/assertions.go w/assert/assertions.go
+index 166f637..27baf23 100644
+--- i/assert/assertions.go
++++ w/assert/assertions.go
+@@ -65,6 +65,21 @@ func ObjectsAreEqual(expected, actual interface{}) bool {
+ 		return expected == actual
+ 	}
+ 
++	switch e := expected.(type) {
++	case string:
++		if a, ok := actual.(string); ok {
++			return e == a
++		}
++	case int:
++		if a, ok := actual.(int); ok {
++			return e == a
++		}
++	case bool:
++		if a, ok := actual.(bool); ok {
++			return e == a
++		}
++	}
++
+ 	exp, ok := expected.([]byte)
+ 	if !ok {
+ 		return reflect.DeepEqual(expected, actual)
