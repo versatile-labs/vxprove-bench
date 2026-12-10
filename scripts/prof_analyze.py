@@ -196,30 +196,63 @@ def few_samples(probe, samples, scale, cum):
     return {"probed_called": len(probe["funcs"]), "under5": len(under), "zero": sum(1 for u in under if u["samples"] == 0), "under5_cum": under_cum, "examples": sorted(under, key=lambda u: -u["calls"])[:5]}
 
 
-def attribution_match(iso, lab, min_ns=2e7, n=5):
+def cosine(a, b):
+    ks = set(a) | set(b)
+    dot = sum(a.get(k, 0) * b.get(k, 0) for k in ks)
+    na = math.sqrt(sum(v * v for v in a.values()))
+    nb = math.sqrt(sum(v * v for v in b.values()))
+    return dot / (na * nb) if na and nb else None
+
+
+def vec(t):
+    out = {}
+    for f in t.get("top_cpu") or []:
+        out[norm(f["name"])] = out.get(norm(f["name"]), 0) + f["flat"]
+    return out
+
+
+def attribution_match(iso, lab, lab2=None, min_ns=(2e7, 3e8)):
     if not iso or not lab:
         return None
     it = {t["package"] + "." + t["name"]: t for t in iso.get("tests") or []}
     lt = {t["package"] + "." + t["name"]: t for t in lab.get("tests") or []}
-    lost = [k for k in it if k not in lt]
-    js, top1, big, zero = [], 0, 0, 0
-    for k, a in it.items():
-        b = lt.get(k)
-        if not b or a["cpu_ns"] < min_ns:
-            continue
-        big += 1
-        if b["cpu_ns"] == 0:
-            zero += 1
-        ta = [norm(f["name"]) for f in (a.get("top_cpu") or [])][:n]
-        tb = [norm(f["name"]) for f in (b.get("top_cpu") or [])][:n]
-        j = jaccard(ta, tb)
-        if j is not None:
-            js.append(j)
-        if ta and tb and ta[0] == tb[0]:
-            top1 += 1
-    cpu_i = sum(t["cpu_ns"] for t in it.values())
-    cpu_l = sum(t["cpu_ns"] for t in lt.values())
-    return {"tests_iso": len(it), "tests_lab": len(lt), "lost": lost, "big": big, "big_zero_in_lab": zero, "top5_jaccard_median": statistics.median(js) if js else None, "top1_match": top1, "cpu_iso_ns": cpu_i, "cpu_lab_ns": cpu_l, "shared_ns": sum(t["cpu_ns"] for t in lab.get("shared") or [])}
+    out = {"tests_iso": len(it), "tests_lab": len(lt), "lost": [k for k in it if k not in lt],
+           "cpu_iso_ns": sum(t["cpu_ns"] for t in it.values()), "cpu_lab_ns": sum(t["cpu_ns"] for t in lt.values()),
+           "shared_ns": sum(t["cpu_ns"] for t in lab.get("shared") or [])}
+    common = [k for k in it if k in lt]
+    out["cpu_rank_spearman"] = spearman({k: float(it[k]["cpu_ns"]) for k in common}, {k: float(lt[k]["cpu_ns"]) for k in common}, len(common)) if len(common) >= 3 else None
+    for thr in min_ns:
+        js, top1, top3in10, big, zero, ratios, cs, cs2 = [], 0, [], 0, 0, [], [], []
+        l2 = {t["package"] + "." + t["name"]: t for t in (lab2 or {}).get("tests") or []}
+        for k, a in it.items():
+            b = lt.get(k)
+            if not b or a["cpu_ns"] < thr:
+                continue
+            big += 1
+            if b["cpu_ns"] == 0:
+                zero += 1
+                continue
+            ratios.append(b["cpu_ns"] / a["cpu_ns"])
+            c = cosine(vec(a), vec(b))
+            if c is not None:
+                cs.append(c)
+            if k in l2:
+                c2 = cosine(vec(b), vec(l2[k]))
+                if c2 is not None:
+                    cs2.append(c2)
+            ta = [norm(f["name"]) for f in (a.get("top_cpu") or []) if is_own(norm(f["name"]))]
+            tb = [norm(f["name"]) for f in (b.get("top_cpu") or []) if is_own(norm(f["name"]))]
+            j = jaccard(ta[:5], tb[:5])
+            if j is not None:
+                js.append(j)
+            if ta and tb:
+                top1 += ta[0] == tb[0]
+                top3in10.append(len(set(ta[:3]) & set(tb[:10])) / len(ta[:3]))
+        out[f"t{int(thr/1e6)}"] = {"tests": big, "zero_in_lab": zero, "own_top5_jaccard_median": statistics.median(js) if js else None,
+                                 "own_top1_match": top1, "own_top3_in_lab_top10_median": statistics.median(top3in10) if top3in10 else None,
+                                 "cpu_ratio_median": statistics.median(ratios) if ratios else None,
+                                 "cos_iso_lab_median": statistics.median(cs) if cs else None, "cos_lab_lab2_median": statistics.median(cs2) if cs2 else None}
+    return out
 
 
 def cmd_report(out):
@@ -256,7 +289,7 @@ def cmd_report(out):
         row["lablab"] = compare(fl, fl2)
         row["vxlab"] = compare(fv, fl)
         row["cpu_ns"]["lab"] = sum(fl.values())
-        row["attr_match"] = attribution_match(read_json(os.path.join(ag, pid + ".vx.json")), read_json(os.path.join(ag, pid + ".lab.json")))
+        row["attr_match"] = attribution_match(read_json(os.path.join(ag, pid + ".vx.json")), read_json(os.path.join(ag, pid + ".lab.json")), read_json(os.path.join(ag, pid + ".lab2.json")))
         row["top_a"] = ranked(fa, 10)
         row["top_vx"] = ranked(fv, 10)
         if R > 1:
