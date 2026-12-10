@@ -1,0 +1,367 @@
+import json, math, os, re, statistics, subprocess, sys, time
+
+VX = os.environ["VX"]
+OUT = os.environ["OUT"]
+PHASES = set(os.environ.get("PHASES", "block,alloc,bench").split(","))
+NAME = os.environ.get("CORPUS", "corpus")
+BT = os.environ.get("BENCHTIME", "100ms")
+FPBT = os.environ.get("FPBENCHTIME", "50ms")
+os.makedirs(OUT, exist_ok=True)
+
+
+def run(cmd, timeout=1800, env=None, cwd=None):
+    e = dict(os.environ)
+    if env:
+        e.update(env)
+    t = time.perf_counter()
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=e, cwd=cwd)
+        return p.returncode, time.perf_counter() - t, p.stdout, p.stderr
+    except subprocess.TimeoutExpired:
+        return -9, time.perf_counter() - t, "", "timeout"
+
+
+def pkgs():
+    rc, _, out, _ = run(["go", "list", "-f", "{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}|{{.Dir}}{{end}}", "./..."])
+    return [tuple(l.split("|")) for l in out.splitlines() if "|" in l]
+
+
+def raw_samples(path):
+    rc, _, out, err = run(["go", "tool", "pprof", "-raw", path])
+    if rc != 0:
+        return [], [], {}
+    lines = out.splitlines()
+    types = []
+    samples = []
+    locs = {}
+    sec = ""
+    for i, l in enumerate(lines):
+        if l.startswith("Samples:"):
+            sec = "s"
+            types = lines[i + 1].split()
+            continue
+        if l.startswith("Locations"):
+            sec = "l"
+            continue
+        if l.startswith("Mappings"):
+            sec = ""
+            continue
+        if sec == "s":
+            m = re.match(r"^\s+([\d\s-]+?):\s+([\d\s]*)$", l)
+            if m and not l.strip().startswith(("bytes", "thread")):
+                vals = [int(x) for x in m.group(1).split()]
+                stack = [int(x) for x in m.group(2).split()]
+                if len(vals) == len(types):
+                    samples.append((vals, stack))
+        elif sec == "l":
+            m = re.match(r"^\s+(\d+): 0x[0-9a-f]+ M=\d+ (\S+)", l)
+            if m:
+                locs[int(m.group(1))] = m.group(2)
+    return types, samples, locs
+
+
+def prof_total_flat(path, col):
+    types, samples, locs = raw_samples(path)
+    idx = next((i for i, t in enumerate(types) if t.startswith(col + "/")), None)
+    if idx is None:
+        return 0, {}
+    total = 0
+    flat = {}
+    for vals, stack in samples:
+        v = vals[idx]
+        total += v
+        if stack:
+            fn = locs.get(stack[0], "?")
+            flat[fn] = flat.get(fn, 0) + v
+    return total, flat
+
+
+def cosine(a, b, keys):
+    xs = [a.get(k, 0) for k in keys]
+    ys = [b.get(k, 0) for k in keys]
+    na = math.sqrt(sum(x * x for x in xs))
+    nb = math.sqrt(sum(y * y for y in ys))
+    if na == 0 or nb == 0:
+        return None
+    return sum(x * y for x, y in zip(xs, ys)) / (na * nb)
+
+
+def add(into, d):
+    for k, v in d.items():
+        into[k] = into.get(k, 0) + v
+
+
+def load(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def vx_tests(extra, name, timeout=1500):
+    path = os.path.join(OUT, name + ".json")
+    rc, wall, _, err = run([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", path] + extra + ["./..."], timeout)
+    return rc, wall, load(path), err[-400:]
+
+
+def phase_block():
+    res = {"corpus": NAME, "packages": []}
+    rc, wall, data, err = vx_tests(["-block", "-mutex", "-top", "100"], "block.vx")
+    res["vx_rc"] = rc
+    res["vx_err"] = err
+    if data is None:
+        return res
+    per = {}
+    vxflat = {"block": {}, "mutex": {}}
+    for t in (data.get("tests") or []) + (data.get("shared") or []):
+        p = per.setdefault(t["package"], {"block": 0, "mutex": 0, "block_shared": 0, "mutex_shared": 0})
+        shared = t["name"] == "(shared)"
+        p["block_shared" if shared else "block"] += t.get("block_ns", 0)
+        p["mutex_shared" if shared else "mutex"] += t.get("mutex_ns", 0)
+        for key, fld in (("block", "top_block"), ("mutex", "top_mutex")):
+            for s in t.get(fld) or []:
+                vxflat[key][s["name"]] = vxflat[key].get(s["name"], 0) + s["flat"]
+    natflat = {"A": {"block": {}, "mutex": {}}, "B": {"block": {}, "mutex": {}}}
+    for imp, d in pkgs():
+        row = {"package": imp}
+        for tag in ("A", "B"):
+            b = os.path.join(OUT, "nat.%s.block" % tag)
+            m = os.path.join(OUT, "nat.%s.mutex" % tag)
+            for f in (b, m):
+                if os.path.exists(f):
+                    os.remove(f)
+            run(["go", "test", "-count=1", "-run", "^Test", "-blockprofile", b, "-mutexprofile", m, imp], 900)
+            for key, f in (("block", b), ("mutex", m)):
+                tot, flat = prof_total_flat(f, "delay") if os.path.exists(f) else (0, {})
+                row["%s_%s" % (key, tag)] = tot
+                add(natflat[tag][key], flat)
+        v = per.get(imp, {})
+        for k in ("block", "mutex", "block_shared", "mutex_shared"):
+            row["vx_" + k] = v.get(k, 0)
+        res["packages"].append(row)
+    res["cos"] = {}
+    for key in ("block", "mutex"):
+        top = sorted(natflat["A"][key].items(), key=lambda kv: -kv[1])[:20]
+        keys = [k for k, _ in top]
+        res["cos"][key] = {"vx_A": cosine(vxflat[key], natflat["A"][key], keys), "A_B": cosine(natflat["A"][key], natflat["B"][key], keys), "keys": len(keys)}
+    walls = {"with": [], "without": []}
+    for _ in range(3):
+        rc1, w1, _, _ = run([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", os.devnull, "-block", "-mutex", "./..."], 1500)
+        rc2, w2, _, _ = run([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", os.devnull, "./..."], 1500)
+        walls["with"].append(w1)
+        walls["without"].append(w2)
+    res["cost"] = walls
+    return res
+
+
+def parse_native_bench(text):
+    out = {}
+    for l in text.splitlines():
+        f = l.split()
+        if len(f) >= 4 and f[0].startswith("Benchmark") and len(f) % 2 == 0:
+            try:
+                vals = {f[i + 1]: float(f[i]) for i in range(2, len(f), 2)}
+            except ValueError:
+                continue
+            if "ns/op" not in vals:
+                continue
+            out.setdefault(re.sub(r"-\d+$", "", f[0]), []).append(vals)
+    return out
+
+
+def phase_alloc():
+    res = {"corpus": NAME}
+    rc, wall, data, err = vx_tests(["-top", "5"], "alloc.vx")
+    res["vx_rc"], res["vx_err"] = rc, err
+    if data is None:
+        return res
+    tests = [t for t in data.get("tests") or []]
+    passed = [t for t in tests if t["passed"]]
+    res["tests"] = len(tests)
+    res["passed"] = len(passed)
+    res["alloc_nonzero"] = sum(1 for t in passed if t.get("alloc_bytes", 0) > 0)
+    res["zero_alloc_tests"] = [t["package"] + "." + t["name"] for t in passed if t.get("alloc_bytes", 0) == 0][:30]
+    big = sorted([t for t in passed if t.get("alloc_bytes", 0) >= 65536], key=lambda t: -t["alloc_bytes"])
+    approx = [t for t in big if t.get("alloc_approx")]
+    res["approx_excluded"] = len(approx)
+    big = [t for t in big if not t.get("alloc_approx")][:20]
+    overhead = {}
+    rows = []
+    for t in big:
+        imp = t["package"]
+        if imp not in overhead:
+            f = os.path.join(OUT, "ovh.mem")
+            if os.path.exists(f):
+                os.remove(f)
+            run(["go", "test", "-count=1", "-run", "^$", "-memprofile", f, "-memprofilerate", "1", imp], 900)
+            overhead[imp] = prof_total_flat(f, "alloc_space")[0] if os.path.exists(f) else 0
+        f = os.path.join(OUT, "t.mem")
+        if os.path.exists(f):
+            os.remove(f)
+        run(["go", "test", "-count=1", "-run", "^%s$" % t["name"], "-memprofile", f, "-memprofilerate", "1", imp], 900)
+        nat = prof_total_flat(f, "alloc_space")[0] if os.path.exists(f) else 0
+        rows.append({"test": imp + "." + t["name"], "vx": t["alloc_bytes"], "native": nat, "overhead": overhead[imp], "native_net": max(nat - overhead[imp], 0)})
+    res["agree"] = rows
+    walls = {"alloc": [], "noalloc": [], "isolate": []}
+    for _ in range(3):
+        walls["alloc"].append(run([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", os.devnull, "./..."], 1500)[1])
+        walls["noalloc"].append(run([VX, "tests", "-j", "1", "-runs", "1", "-no-alloc", "-format", "json", "-o", os.devnull, "./..."], 1500)[1])
+    walls["isolate"].append(run([VX, "tests", "-isolate", "-runs", "1", "-format", "json", "-o", os.devnull, "./..."], 2400)[1])
+    res["cost"] = walls
+    if NAME in ("cobra", "uuid", "golang-lru"):
+        b = os.path.join(OUT, "alloc.budget.json")
+        if os.path.exists(b):
+            os.remove(b)
+        run([VX, "tests", "-j", "1", "-budget", b, "-update", "-format", "json", "-o", os.devnull, "./..."], 2400)
+        fp = []
+        for i in range(5):
+            o = os.path.join(OUT, "alloc.fp%d.json" % i)
+            rc, w, _, _ = run([VX, "tests", "-j", "1", "-budget", b, "-format", "json", "-o", o, "./..."], 2400)
+            d = load(o) or {}
+            fp.append({"rc": rc, "regressions": [(v["test"], v["metric"], v["base"], v["now"]) for v in d.get("verdicts") or [] if v.get("regression")]})
+        res["budget_fp"] = fp
+    return res
+
+
+def has_bench():
+    rc, _, out, _ = run(["grep", "-rl", "--include=*_test.go", "^func Benchmark", "."])
+    return bool(out.strip())
+
+
+def med(xs):
+    return statistics.median(xs) if xs else 0
+
+
+def bench_summary(parsed):
+    return {k: {m: med([s[m] for s in v if m in s]) for m in ("ns/op", "B/op", "allocs/op")} for k, v in parsed.items()}
+
+
+def vx_bench(extra, name, timeout=3000, env=None):
+    path = os.path.join(OUT, name + ".json")
+    rc, wall, _, err = run([VX, "bench", "-keep-going", "-format", "json", "-o", path] + extra + ["./..."], timeout, env)
+    return rc, wall, load(path), err[-400:]
+
+
+def phase_bench():
+    res = {"corpus": NAME}
+    if not has_bench():
+        res["no_benchmarks"] = True
+        return res
+    native_cmd = ["go", "test", "-p", "1", "-run", "^$", "-bench", ".", "-benchmem", "-benchtime", BT, "-count", "10", "./..."]
+    rc1, w1, o1, e1 = run(native_cmd, 3000)
+    rc2, w2, d2, e2 = vx_bench(["-count", "10", "-benchtime", BT], "bench.vx")
+    rc3, w3, o3, e3 = run(native_cmd, 3000)
+    res["rc"] = [rc1, rc2, rc3]
+    res["wall"] = {"native1": w1, "vx": w2, "native2": w3}
+    res["err"] = [e1[-300:], e2, e3[-300:]]
+    n1, n3 = bench_summary(parse_native_bench(o1)), bench_summary(parse_native_bench(o3))
+    vx = {}
+    for r in (d2 or {}).get("benchmarks") or []:
+        vx[r["name"]] = {"ns/op": med(r["ns_op"]), "B/op": med(r.get("bytes_op") or []), "allocs/op": med(r.get("allocs_op") or [])}
+    rows = []
+    for k, a in n1.items():
+        if k in vx and k in n3:
+            rows.append({"name": k, "native1": a, "native2": n3[k], "vx": vx[k]})
+    res["rows"] = rows
+    res["native_only"] = len(set(n1) - set(vx))
+    res["vx_only"] = len(set(vx) - set(n1))
+    res["fp"] = bench_fp()
+    res["detect"] = bench_detect(d2)
+    return res
+
+
+def bench_fp():
+    b = os.path.join(OUT, "bench.budget.json")
+    if os.path.exists(b):
+        os.remove(b)
+    args = ["-count", "6", "-benchtime", FPBT]
+    vx_bench(args + ["-budget", b, "-update"], "bench.fp.base")
+    reps = []
+    for i in range(5):
+        rc, w, d, err = vx_bench(args + ["-budget", b], "bench.fp%d" % i)
+        reps.append({"rc": rc, "regressions": [(v["test"], v["metric"], v["base"], v["now"], v.get("p")) for v in (d or {}).get("verdicts") or [] if v.get("regression")], "err": err})
+    return reps
+
+
+def find_bench_loop(imp_dir, fname):
+    for fn in sorted(os.listdir(imp_dir)):
+        if not fn.endswith("_test.go"):
+            continue
+        p = os.path.join(imp_dir, fn)
+        src = open(p).read()
+        m = re.search(r"^func %s\(b \*testing\.B\) \{\n" % re.escape(fname), src, re.M)
+        if not m:
+            continue
+        end = src.find("\n}\n", m.end())
+        body = src[m.end():end]
+        if "b.Run(" in body or "RunParallel" in body:
+            return None
+        lm = re.search(r"^\s*for [^\n]*b\.(?:N|Loop\(\))[^\n]*\{\n", body, re.M)
+        if not lm:
+            return None
+        pos = m.end() + lm.end()
+        pkg = re.search(r"^package (\w+)", src, re.M).group(1)
+        return p, pos, pkg
+    return None
+
+
+def bench_detect(d2):
+    out = {"candidates": 0}
+    cands = []
+    for r in (d2 or {}).get("benchmarks") or []:
+        if "/" in r["name"]:
+            continue
+        m = med(r["ns_op"])
+        if 2000 <= m <= 2_000_000:
+            cands.append((m, r))
+    cands.sort(key=lambda x: -x[0])
+    rc, _, listing, _ = run(["go", "list", "-f", "{{.ImportPath}}|{{.Dir}}", "./..."])
+    dirs = dict(l.split("|") for l in listing.splitlines() if "|" in l)
+    chosen = None
+    for m, r in cands:
+        d = dirs.get(r["package"])
+        if d and (loc := find_bench_loop(d, r["name"])):
+            chosen = (m, r, d, loc)
+            break
+    if not chosen:
+        out["skipped"] = "no simple benchmark loop between 2us and 2ms"
+        return out
+    m, r, d, (path, pos, pkg) = chosen
+    out["target"] = r["package"] + "." + r["name"]
+    out["base_ns"] = m
+    src = open(path).read()
+    open(path, "w").write(src[:pos] + "\t\tvxSpin()\n" + src[pos:])
+    helper = os.path.join(d, "vxspin_test.go")
+    open(helper, "w").write('package %s\n\nimport (\n\t"os"\n\t"strconv"\n\t"time"\n)\n\nvar vxSpinNS = func() time.Duration {\n\tv, _ := strconv.ParseInt(os.Getenv("VXPROF_SPIN_NS"), 10, 64)\n\treturn time.Duration(v)\n}()\n\nfunc vxSpin() {\n\tif vxSpinNS > 0 {\n\t\tfor t := time.Now(); time.Since(t) < vxSpinNS; {\n\t\t}\n\t}\n}\n' % pkg)
+    try:
+        imp = r["package"]
+        b = os.path.join(OUT, "detect.budget.json")
+        if os.path.exists(b):
+            os.remove(b)
+        args = ["-count", "8", "-benchtime", FPBT]
+        run([VX, "bench", "-keep-going", "-format", "json", "-o", os.devnull] + args + ["-budget", b, "-update", imp], 1500)
+        spin = str(int(0.25 * m))
+        out["spin_ns"] = spin
+        reps = []
+        for i in range(5):
+            o = os.path.join(OUT, "detect.%d.json" % i)
+            rc, w, _, err = run([VX, "bench", "-keep-going", "-format", "json", "-o", o] + args + ["-budget", b, imp], 1500, {"VXPROF_SPIN_NS": spin})
+            dd = load(o) or {}
+            regs = [(v["test"], v["metric"], v["delta_pct"]) for v in dd.get("verdicts") or [] if v.get("regression")]
+            reps.append({"rc": rc, "regressions": regs})
+        out["reps"] = reps
+    finally:
+        os.remove(helper)
+        run(["git", "checkout", "-q", "--", "."])
+    return out
+
+
+for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench)):
+    if ph in PHASES:
+        try:
+            r = fn()
+        except Exception as e:
+            r = {"corpus": NAME, "error": repr(e)}
+        with open(os.path.join(OUT, ph + ".result.json"), "w") as f:
+            json.dump(r, f, indent=1)

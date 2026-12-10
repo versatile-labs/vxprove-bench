@@ -1,0 +1,87 @@
+name: prof-w1
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the vxprof binary
+        required: true
+      corpora:
+        description: Regex over the corpus names (empty = all)
+        default: ''
+      phases:
+        description: 'Comma list of block, alloc, bench'
+        default: 'block,alloc,bench'
+permissions:
+  contents: read
+jobs:
+  prof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: uuid, group: core, size: small, repo: google/uuid, sha: 2d3c2a9cc518326daf99a383f07c4d3c44317e4d}
+          - {name: cobra, group: core, size: medium, repo: spf13/cobra, sha: adbc8813901bba65827259daa8e22ff94ec1f30e}
+          - {name: zap, group: core, size: large, repo: uber-go/zap, sha: 4892335e05f14bce8a98a69a577fcf3844a42623}
+          - {name: gin, group: large, size: large, repo: gin-gonic/gin, sha: 73726dc606796a025971fe451f0aa6f1b9b847f6}
+          - {name: chi, group: large, size: medium, repo: go-chi/chi, sha: 3a33ba578e0dd93444e0ff386cc26e665d92e31e}
+          - {name: echo, group: large, size: large, repo: labstack/echo, sha: 59aacddc4a13904b8a80a76f1ec838c495b5feca}
+          - {name: viper, group: large, size: large, repo: spf13/viper, sha: 394040caccbdf5821fa6839386a35f0fb1b1ee9e}
+          - {name: golang-lru, group: large, size: medium, repo: hashicorp/golang-lru, sha: d8515860cebc7b25ff2d29fada3f10a43611c28b}
+          - {name: prometheus-common, group: large, size: medium, repo: prometheus/common, sha: 261004127306ec7d79df97ee04ab87e894502d4b}
+          - {name: logrus, group: large, size: medium, repo: sirupsen/logrus, sha: 6d6a132bc03324d4ceb78e1b927f995d014cda20}
+          - {name: testify, group: large, size: medium, repo: stretchr/testify, sha: 959dbdacf1533e155162811ea90c90117a420463}
+          - {name: mux, group: large, size: medium, repo: gorilla/mux, sha: b4617d0b9670ad14039b2739167fd35a60f557c5}
+          - {name: validator, group: large, size: large, repo: go-playground/validator, sha: 19397f2388e436535f8705c7f8eae3521d9b4e6e}
+    name: ${{ matrix.name }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - name: match
+        id: match
+        run: |
+          if [ -z "${{ inputs.corpora }}" ] || echo "${{ matrix.name }}" | grep -Eq "${{ inputs.corpora }}"; then echo "run=1" >>"$GITHUB_OUTPUT"; fi
+      - if: steps.match.outputs.run == '1'
+        uses: actions/checkout@v4
+        with:
+          path: bench
+      - if: steps.match.outputs.run == '1'
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - if: steps.match.outputs.run == '1'
+        name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/vxprof"
+          test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
+          { echo "nproc: $(nproc)"; lscpu | grep -E 'Model name' || true; go version; echo "tag: ${{ inputs.tag }}"; } | tee "$OUT/runner.txt"
+      - if: steps.match.outputs.run == '1'
+        name: corpus
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 1 "https://github.com/${{ matrix.repo }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
+          go mod download
+          go test -count=1 ./... >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests" | tee -a "$OUT/runner.txt"
+      - if: steps.match.outputs.run == '1'
+        name: measure
+        working-directory: ${{ runner.temp }}/corpus
+        env:
+          PHASES: ${{ inputs.phases }}
+          CORPUS: ${{ matrix.name }}
+        run: |
+          export VX="$RUNNER_TEMP/bin/vxprof"
+          python3 -I "$GITHUB_WORKSPACE/bench/scripts/prof_w1.py"
+      - if: steps.match.outputs.run == '1' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: profw1-${{ matrix.name }}
+          path: out
+          retention-days: 30
