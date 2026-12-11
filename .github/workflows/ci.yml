@@ -8,6 +8,9 @@ on:
       set:
         description: Corpus set, quick (uuid, mux, golang-lru, cobra) or full (all 13)
         default: quick
+      names:
+        description: Comma-separated corpus names; overrides set when not empty
+        default: ''
       commits:
         description: Go commits replayed per repository
         default: '50'
@@ -34,7 +37,9 @@ jobs:
       - id: m
         run: |
           all='[{"name":"uuid","repo":"google/uuid","sha":"2d3c2a9cc518326daf99a383f07c4d3c44317e4d"},{"name":"cobra","repo":"spf13/cobra","sha":"adbc8813901bba65827259daa8e22ff94ec1f30e"},{"name":"zap","repo":"uber-go/zap","sha":"4892335e05f14bce8a98a69a577fcf3844a42623"},{"name":"gin","repo":"gin-gonic/gin","sha":"73726dc606796a025971fe451f0aa6f1b9b847f6"},{"name":"chi","repo":"go-chi/chi","sha":"3a33ba578e0dd93444e0ff386cc26e665d92e31e"},{"name":"echo","repo":"labstack/echo","sha":"59aacddc4a13904b8a80a76f1ec838c495b5feca"},{"name":"viper","repo":"spf13/viper","sha":"394040caccbdf5821fa6839386a35f0fb1b1ee9e"},{"name":"golang-lru","repo":"hashicorp/golang-lru","sha":"d8515860cebc7b25ff2d29fada3f10a43611c28b"},{"name":"prometheus-common","repo":"prometheus/common","sha":"261004127306ec7d79df97ee04ab87e894502d4b"},{"name":"logrus","repo":"sirupsen/logrus","sha":"6d6a132bc03324d4ceb78e1b927f995d014cda20"},{"name":"testify","repo":"stretchr/testify","sha":"959dbdacf1533e155162811ea90c90117a420463"},{"name":"mux","repo":"gorilla/mux","sha":"b4617d0b9670ad14039b2739167fd35a60f557c5"},{"name":"validator","repo":"go-playground/validator","sha":"19397f2388e436535f8705c7f8eae3521d9b4e6e"}]'
-          if [ "${{ inputs.set }}" = full ]; then
+          if [ -n "${{ inputs.names }}" ]; then
+            m=$(echo "$all" | jq -c --arg n "${{ inputs.names }}" '($n | split(",")) as $l | [.[] | select(.name as $x | $l | index($x))]')
+          elif [ "${{ inputs.set }}" = full ]; then
             m="$all"
           else
             m=$(echo "$all" | jq -c '[.[] | select(.name=="uuid" or .name=="mux" or .name=="golang-lru" or .name=="cobra")]')
