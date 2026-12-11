@@ -76,7 +76,7 @@ jobs:
         name: measure
         working-directory: ${{ runner.temp }}/corpus
         env:
-          PHASES: ${{ inputs.phases || 'exact,wall' }}
+          PHASES: ${{ inputs.phases || 'wall' }}
           CORPUS: ${{ matrix.name }}
           FPCOUNT: '3'
           FPPROC: '4'

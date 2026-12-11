@@ -495,8 +495,8 @@ def timed(cmd, n=3):
     return ws
 
 
-def tm(cmd):
-    rc, w, _, err = run(["/usr/bin/time", "-f", "VXT %e %U %S %M"] + cmd, 3000)
+def tm(cmd, env=None):
+    rc, w, _, err = run(["/usr/bin/time", "-f", "VXT %e %U %S %M"] + cmd, 3000, env)
     for l in reversed(err.splitlines()):
         if l.startswith("VXT "):
             f = l.split()
@@ -504,10 +504,10 @@ def tm(cmd):
     return {"wall": w, "cpu": 0.0, "rss_kb": 0, "rc": rc}
 
 
-def tm_native(pk, flags):
+def tm_native(pk, flags, env=None):
     tot = {"wall": 0.0, "cpu": 0.0, "rss_kb": 0}
     for imp in pk:
-        r = tm(["go", "test", "-count=1", "-run", "^Test"] + flags + [imp])
+        r = tm(["go", "test", "-count=1", "-run", "^Test"] + flags + [imp], env)
         tot["wall"] += r["wall"]
         tot["cpu"] += r["cpu"]
         tot["rss_kb"] = max(tot["rss_kb"], r["rss_kb"])
@@ -543,10 +543,49 @@ def phase_wall():
     res["res_vx_B_j1"] = tm(base + ["-j", "1", "./..."])
     res["res_vx_A_jN"] = tm(base + ["-no-alloc", "-block", "-mutex", "./..."])
     res["res_vx_B_jN"] = tm(base + ["./..."])
+    cold = {}
+    for side in ("native_first", "vx_first"):
+        order = [("native", None), ("vx", None)] if side == "native_first" else [("vx", None), ("native", None)]
+        cold[side] = {}
+        gc = os.path.join(OUT, "gocache." + side)
+        hm = os.path.join(OUT, "home." + side)
+        os.makedirs(hm, exist_ok=True)
+        env = {"GOCACHE": gc, "XDG_CACHE_HOME": hm}
+        for who, _ in order:
+            if who == "native":
+                cold[side]["native"] = tm_native(pk, ["-memprofile", mp + "mem", "-memprofilerate", "1"], env)
+            else:
+                cold[side]["vx"] = tm(base + ["-j", "1", "./..."], env)
+        for who in ("native", "vx"):
+            if who == "native":
+                cold[side]["native_warm"] = tm_native(pk, ["-memprofile", mp + "mem", "-memprofilerate", "1"], env)
+            else:
+                cold[side]["vx_warm"] = tm(base + ["-j", "1", "./..."], env)
+        run(["rm", "-rf", gc, hm])
+    res["rss_matrix"] = cold
     return res
 
 
-for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench), ("exact", phase_exact), ("wall", phase_wall)):
+def phase_benchwall():
+    res = {"corpus": NAME}
+    if not has_bench():
+        res["no_benchmarks"] = True
+        return res
+    def native(args):
+        return run(["go", "test", "-p", "1", "-run", "^$", "-bench", ".", "-benchmem"] + args + ["./..."], 3000)[1]
+    def vx(args):
+        return run([VX, "bench", "-keep-going", "-format", "json", "-o", os.devnull] + args + ["./..."], 3000)[1]
+    vx(["-count", "1", "-benchtime", "1x"])
+    native(["-count", "1", "-benchtime", "1x"])
+    res["overhead"] = {"native": [native(["-count", "1", "-benchtime", "1x"]) for _ in range(5)], "vx": [vx(["-count", "1", "-benchtime", "1x"]) for _ in range(5)]}
+    res["real"] = {"native": [], "vx": []}
+    for _ in range(5):
+        res["real"]["native"].append(native(["-count", "5", "-benchtime", BT]))
+        res["real"]["vx"].append(vx(["-count", "5", "-benchtime", BT]))
+    return res
+
+
+for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench), ("exact", phase_exact), ("wall", phase_wall), ("benchwall", phase_benchwall)):
     if ph in PHASES:
         try:
             r = fn()
