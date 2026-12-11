@@ -8,13 +8,17 @@ VX = os.environ["VX"]
 OUT = os.environ["OUT"]
 NAME = os.environ["CORPUS"]
 PK = os.environ["PKGS"].split()
-NATREPS = int(os.environ.get("NATREPS", "8"))
+NATREPS = int(os.environ.get("NATREPS", "6"))
 os.makedirs(OUT, exist_ok=True)
+
+
+JOBS = os.environ.get("VXJOBS", "4")
+TIMES = {}
 
 
 def vx(extra, name, timeout=3000):
     path = os.path.join(OUT, name + ".json")
-    rc, wall, _, err = w.run([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", path] + extra + PK, timeout)
+    rc, wall, _, err = w.run([VX, "tests", "-j", JOBS, "-runs", "1", "-format", "json", "-o", path] + extra + PK, timeout)
     try:
         data = json.load(open(path))
     except Exception:
@@ -29,8 +33,9 @@ def passed(data):
 def phase_exact():
     res = {"corpus": NAME, "pkgs": PK}
     runs = []
-    for i in range(3):
+    for i in range(2):
         rc, wall, data, err = vx(["-top", "1", "-alloc"], "exact%d" % i)
+        TIMES.setdefault("vx_exact", []).append(wall)
         if data is None:
             res["vx_err"] = err
             return res
@@ -44,12 +49,14 @@ def phase_exact():
     for imp, names in byPkg.items():
         rs = []
         for i in range(NATREPS):
+            tr = time.time()
             f = os.path.join(OUT, "exact.mem")
             if os.path.exists(f):
                 os.remove(f)
             w.run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", f, "-memprofilerate", "1", imp], 1500)
             rs.append(w.owner_pairs(f, names) if os.path.exists(f) else {})
-            if time.time() - t0 > 2400:
+            TIMES["native_runs"] = TIMES.get("native_runs", 0) + 1
+            if time.time() - t0 > 900 and i >= 2:
                 break
         for n in names:
             nat[(imp, n)] = [r.get(n, (0, 0)) for r in rs]
@@ -78,7 +85,8 @@ def phase_exact():
             lo += 1
             if not all(min(n[j] for n in rest) <= ns[i][j] <= max(n[j] for n in rest) for j in (0, 1)):
                 out += 1
-    res.update({"total": total, "equal": equal, "inside": inside, "agree": equal + inside, "misses": len(misses), "miss_list": misses[:40], "native_loo_outside": out, "native_loo_total": lo, "native_reps": NATREPS})
+    TIMES["native_total"] = time.time() - t0
+    res.update({"times": TIMES, "total": total, "equal": equal, "inside": inside, "agree": equal + inside, "misses": len(misses), "miss_list": misses[:40], "native_loo_outside": out, "native_loo_total": lo, "native_reps": NATREPS})
     return res
 
 
@@ -86,7 +94,7 @@ def phase_stable():
     import collections
     res = {"corpus": NAME, "walls": []}
     runs = []
-    for i in range(5):
+    for i in range(3):
         rc, wall, data, err = vx(["-top", "1", "-alloc", "-alloc-stable"], "stable%d" % i)
         res["walls"].append(wall)
         if data is None:
@@ -115,7 +123,7 @@ def phase_stable():
 def phase_cpuwall():
     res = {"corpus": NAME, "vx": [], "native": []}
     w.run([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", os.devnull] + PK, 3000)
-    for _ in range(5):
+    for _ in range(3):
         res["vx"].append(w.tm([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", os.devnull] + PK)["wall"])
         t = 0.0
         for imp in PK:
@@ -127,9 +135,12 @@ def phase_cpuwall():
 
 for ph, fn in (("exact", phase_exact), ("stable", phase_stable), ("cpuwall", phase_cpuwall)):
     if ph in os.environ.get("TOPPHASES", "exact,stable,cpuwall").split(","):
+        t_ph = time.time()
         try:
             r = fn()
         except Exception as e:
             r = {"corpus": NAME, "error": repr(e)}
+        r["phase_wall"] = time.time() - t_ph
+        print("PHASE", NAME, ph, "%.0fs" % r["phase_wall"], flush=True)
         with open(os.path.join(OUT, ph + ".result.json"), "w") as f:
             json.dump(r, f, indent=1)
