@@ -26,7 +26,7 @@ jobs:
           echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
       - name: run peers on the fixture
         run: |
-          OUT="$GITHUB_WORKSPACE/out"; mkdir -p "$OUT"
+          set +e; OUT="$GITHUB_WORKSPACE/out"; mkdir -p "$OUT"
           rec() { name=$1; shift; "$@" >"$OUT/$name.out" 2>"$OUT/$name.err"; echo "exit=$?" >"$OUT/$name.exit"; }
           cp -r peer-fixture "$RUNNER_TEMP/fx"; cd "$RUNNER_TEMP/fx"
           git init -q . && git add -A && git -c user.email=a@b -c user.name=a commit -qm init
@@ -55,7 +55,7 @@ jobs:
           rec gm_noexec go-mutesting --no-exec ./...
           printf '#!/bin/sh\nenv | grep ^MUTATE_ | sort >>"%s/exec.env"\nexit 0\n' "$OUT" >"$RUNNER_TEMP/exec.sh"; chmod +x "$RUNNER_TEMP/exec.sh"
           rec gm_exec go-mutesting --exec "$RUNNER_TEMP/exec.sh" calc.go
-          : >all.blacklist; sed -n 's/.*checksum \([0-9a-f]\{32\}\).*/\1/p' "$OUT/gm_plain.out" | head -2 >all.blacklist
+          touch all.blacklist; sed -n 's/.*checksum \([0-9a-f]\{32\}\).*/\1/p' "$OUT/gm_plain.out" | head -2 >all.blacklist
           rec gm_blacklist go-mutesting --blacklist all.blacklist ./...
           cat >gm.yml <<'YML'
           skip_without_test: true
@@ -103,7 +103,8 @@ jobs:
           printf 'package mini\n\nimport "testing"\n\nfunc TestIgn(t *testing.T) { _ = Ign(1) }\n' >ign_test.go
           rec go_ignore gorgon -show-survived .
           rm -f ign.go ign_test.go
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: golden
           path: out
