@@ -16,26 +16,51 @@ on:
 permissions:
   contents: read
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - name: pick
+        id: pick
+        run: |
+          msg=$(cat <<'MSG_EOF'
+          ${{ github.event.head_commit.message }}
+          MSG_EOF
+          )
+          re='${{ inputs.corpora }}'
+          if [ -z "$re" ]; then
+            only=$(echo "$msg" | sed -n 's/.*\[only:\([^]]*\)\].*/\1/p' | head -1)
+            if [ -n "$only" ]; then re="$only"
+            elif echo "$msg" | grep -q '\[full\]'; then re='.'
+            else re='^(uuid|mux|golang-lru|cobra)$'; fi
+          fi
+          table=$(cat <<'TABLE_EOF'
+          uuid google/uuid 2d3c2a9cc518326daf99a383f07c4d3c44317e4d
+          cobra spf13/cobra adbc8813901bba65827259daa8e22ff94ec1f30e
+          zap uber-go/zap 4892335e05f14bce8a98a69a577fcf3844a42623
+          gin gin-gonic/gin 73726dc606796a025971fe451f0aa6f1b9b847f6
+          chi go-chi/chi 3a33ba578e0dd93444e0ff386cc26e665d92e31e
+          echo labstack/echo 59aacddc4a13904b8a80a76f1ec838c495b5feca
+          viper spf13/viper 394040caccbdf5821fa6839386a35f0fb1b1ee9e
+          golang-lru hashicorp/golang-lru d8515860cebc7b25ff2d29fada3f10a43611c28b
+          prometheus-common prometheus/common 261004127306ec7d79df97ee04ab87e894502d4b
+          logrus sirupsen/logrus 6d6a132bc03324d4ceb78e1b927f995d014cda20
+          testify stretchr/testify 959dbdacf1533e155162811ea90c90117a420463
+          mux gorilla/mux b4617d0b9670ad14039b2739167fd35a60f557c5
+          validator go-playground/validator 19397f2388e436535f8705c7f8eae3521d9b4e6e
+          TABLE_EOF
+          )
+          include=$(echo "$table" | while read -r n r h; do echo "$n" | grep -Eq "$re" && printf '{"name":"%s","repo":"%s","sha":"%s"}\n' "$n" "$r" "$h"; done | paste -sd, -)
+          echo "matrix={\"include\":[$include]}" >>"$GITHUB_OUTPUT"
   prof:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {name: uuid, group: core, size: small, repo: google/uuid, sha: 2d3c2a9cc518326daf99a383f07c4d3c44317e4d}
-          - {name: cobra, group: core, size: medium, repo: spf13/cobra, sha: adbc8813901bba65827259daa8e22ff94ec1f30e}
-          - {name: zap, group: core, size: large, repo: uber-go/zap, sha: 4892335e05f14bce8a98a69a577fcf3844a42623}
-          - {name: gin, group: large, size: large, repo: gin-gonic/gin, sha: 73726dc606796a025971fe451f0aa6f1b9b847f6}
-          - {name: chi, group: large, size: medium, repo: go-chi/chi, sha: 3a33ba578e0dd93444e0ff386cc26e665d92e31e}
-          - {name: echo, group: large, size: large, repo: labstack/echo, sha: 59aacddc4a13904b8a80a76f1ec838c495b5feca}
-          - {name: viper, group: large, size: large, repo: spf13/viper, sha: 394040caccbdf5821fa6839386a35f0fb1b1ee9e}
-          - {name: golang-lru, group: large, size: medium, repo: hashicorp/golang-lru, sha: d8515860cebc7b25ff2d29fada3f10a43611c28b}
-          - {name: prometheus-common, group: large, size: medium, repo: prometheus/common, sha: 261004127306ec7d79df97ee04ab87e894502d4b}
-          - {name: logrus, group: large, size: medium, repo: sirupsen/logrus, sha: 6d6a132bc03324d4ceb78e1b927f995d014cda20}
-          - {name: testify, group: large, size: medium, repo: stretchr/testify, sha: 959dbdacf1533e155162811ea90c90117a420463}
-          - {name: mux, group: large, size: medium, repo: gorilla/mux, sha: b4617d0b9670ad14039b2739167fd35a60f557c5}
-          - {name: validator, group: large, size: large, repo: go-playground/validator, sha: 19397f2388e436535f8705c7f8eae3521d9b4e6e}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: ${{ matrix.name }}
     env:
       GOWORK: 'off'
