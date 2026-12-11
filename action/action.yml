@@ -1,0 +1,135 @@
+name: vxaudit ci
+description: Run only the tests a change can affect in one pass, mutate the changed functions, and report to the pull request.
+inputs:
+  release-repo:
+    description: Repository whose releases hold the vxaudit binary.
+    default: versatile-labs/vxprove-bench
+  version:
+    description: Release tag of the vxaudit binary.
+    required: true
+  github-token:
+    description: Token used to download the binary and to comment on the pull request.
+    default: ${{ github.token }}
+  base:
+    description: Git ref the changes are measured from. Default is the merge base of a pull request or the previous commit of a push.
+    default: ''
+  args:
+    description: Extra flags passed to vxaudit ci, such as -fail-under 0.8 or -operators all.
+    default: ''
+  patterns:
+    description: Package patterns to test.
+    default: ./...
+  working-directory:
+    description: Module directory.
+    default: .
+  comment:
+    description: Post the report as a comment on the pull request.
+    default: 'true'
+  sarif:
+    description: Upload the findings to code scanning.
+    default: 'false'
+  refresh-map:
+    description: Record the test impact map after a push to the default branch, so later pull requests select tests.
+    default: auto
+outputs:
+  report-dir:
+    description: Directory holding report.md, report.xml, report.sarif and report.ai.
+    value: ${{ steps.run.outputs.report-dir }}
+runs:
+  using: composite
+  steps:
+    - name: Resolve state directory
+      id: state
+      shell: bash
+      run: |
+        echo "dir=$RUNNER_TEMP/vxaudit-ci" >>"$GITHUB_OUTPUT"
+        echo "gocache=$(go env GOCACHE)" >>"$GITHUB_OUTPUT"
+    - name: Restore binaries and impact map
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ${{ steps.state.outputs.dir }}
+          ${{ steps.state.outputs.gocache }}
+        key: vxaudit-ci-${{ runner.os }}-${{ hashFiles('**/go.sum') }}-${{ github.sha }}
+        restore-keys: |
+          vxaudit-ci-${{ runner.os }}-${{ hashFiles('**/go.sum') }}-
+          vxaudit-ci-${{ runner.os }}-
+    - name: Install vxaudit
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/vxaudit-bin"
+        gh release download "${{ inputs.version }}" -R "${{ inputs.release-repo }}" -p vxaudit -D "$RUNNER_TEMP/vxaudit-bin" --clobber
+        chmod +x "$RUNNER_TEMP/vxaudit-bin/vxaudit"
+        echo "$RUNNER_TEMP/vxaudit-bin" >>"$GITHUB_PATH"
+    - name: Run vxaudit ci
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+        INPUT_BASE: ${{ inputs.base }}
+      run: |
+        out="$RUNNER_TEMP/vxaudit-report"
+        mkdir -p "$out"
+        base="$INPUT_BASE"
+        if [ -z "$base" ] && [ -n "$PR_BASE" ]; then base=$(git merge-base HEAD "$PR_BASE" 2>/dev/null || echo "$PR_BASE"); fi
+        if [ -z "$base" ] && [ -n "$PUSH_BEFORE" ] && ! echo "$PUSH_BEFORE" | grep -Eq '^0+$'; then base="$PUSH_BEFORE"; fi
+        base="${base:-HEAD~1}"
+        echo "report-dir=$out" >>"$GITHUB_OUTPUT"
+        set +e
+        vxaudit ci -base "$base" -cache "${{ steps.state.outputs.dir }}" -format md -o "$out/report.md" \
+          -emit "junit=$out/report.xml" -emit "sarif=$out/report.sarif" -emit "ai=$out/report.ai" \
+          ${{ inputs.args }} ${{ inputs.patterns }}
+        code=$?
+        set -e
+        cat "$out/report.md" >>"$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+        echo "exit-code=$code" >>"$GITHUB_OUTPUT"
+    - name: Refresh the impact map
+      if: ${{ inputs.refresh-map == 'true' || (inputs.refresh-map == 'auto' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        mkdir -p "${{ steps.state.outputs.dir }}"
+        vxaudit select -record -o "${{ steps.state.outputs.dir }}/map.json" ${{ inputs.patterns }}
+    - name: Save binaries and impact map
+      uses: actions/cache/save@v4
+      if: ${{ always() }}
+      with:
+        path: |
+          ${{ steps.state.outputs.dir }}
+          ${{ steps.state.outputs.gocache }}
+        key: vxaudit-ci-${{ runner.os }}-${{ hashFiles('**/go.sum') }}-${{ github.sha }}
+    - name: Publish the test report
+      if: ${{ always() }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: vxaudit-ci-report
+        path: ${{ steps.run.outputs.report-dir }}
+    - name: Comment on the pull request
+      if: ${{ always() && inputs.comment == 'true' && github.event_name == 'pull_request' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        report="${{ steps.run.outputs.report-dir }}/report.md"
+        [ -s "$report" ] || exit 0
+        { echo "<!-- vxaudit-ci -->"; cat "$report"; } >"$RUNNER_TEMP/vxaudit-comment.md"
+        id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- vxaudit-ci -->")) | .id' | head -n1)
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/vxaudit-comment.md" >/dev/null
+        else
+          gh pr comment "$PR" --body-file "$RUNNER_TEMP/vxaudit-comment.md"
+        fi
+    - name: Upload findings to code scanning
+      if: ${{ always() && inputs.sarif == 'true' }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.run.outputs.report-dir }}/report.sarif
+    - name: Fail when the pass failed
+      if: ${{ always() }}
+      shell: bash
+      run: exit ${{ steps.run.outputs.exit-code || 0 }}

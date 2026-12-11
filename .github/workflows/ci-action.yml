@@ -1,0 +1,45 @@
+name: ci-action
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the vxaudit binary
+        required: true
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: corpus with one changed function
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 20 https://github.com/google/uuid 2d3c2a9cc518326daf99a383f07c4d3c44317e4d
+          git checkout -q FETCH_HEAD
+          git config user.email ci@example.com
+          git config user.name ci
+          sed -i 's/^func (uuid UUID) Version() Version {/func (uuid UUID) Version() Version {\n\t_ = uuid/' uuid.go
+          git commit -qam "touch Version"
+          echo "CORPUS=$RUNNER_TEMP/corpus" >>"$GITHUB_ENV"
+      - id: ci
+        uses: ./action
+        with:
+          version: ${{ inputs.tag }}
+          working-directory: ${{ env.CORPUS }}
+          args: -fail-under 0.5
+          comment: 'false'
+          refresh-map: 'false'
+      - name: show the report
+        if: always()
+        run: |
+          ls -la "${{ steps.ci.outputs.report-dir }}"
+          head -30 "${{ steps.ci.outputs.report-dir }}/report.md"
+          grep -c "<testcase" "${{ steps.ci.outputs.report-dir }}/report.xml"
