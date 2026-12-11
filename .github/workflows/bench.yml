@@ -12,6 +12,9 @@ on:
         description: Run the interleaved sandbox overhead sides, default path against in-place, three rounds
         type: boolean
         default: false
+      par:
+        description: Parallel proof, mutant jobs of the parallel sides (empty = off); the sides run the gremlins set and all operators at -j 1 and at -j par and compare the verdicts by mutant key
+        default: ''
       corpora:
         description: Regex over the corpus names (empty = all)
         default: ''
@@ -141,6 +144,13 @@ jobs:
           side vxprove-all-inplace 1 vxprove -mutate -unsafe-inplace -operators all -cache "" -o /dev/null ./...
           GR=arith,boundary,cond,incdec,invert-negatives
           side vxprove-gremlins 1 vxprove -mutate -operators $GR -cache "" -o "$OUT/vxprove-gremlins.json" ./...
+          if [ -n "${{ inputs.par }}" ]; then
+            J="${{ inputs.par }}"
+            side vxprove-gremlins-j1 1 vxprove -mutate -j 1 -operators $GR -cache "" -o "$OUT/vxprove-gremlins-j1.json" ./...
+            side vxprove-gremlins-jn 1 vxprove -mutate -j "$J" -operators $GR -cache "" -o "$OUT/vxprove-gremlins-jn.json" ./...
+            side vxprove-all-j1 1 vxprove -mutate -j 1 -operators all -cache "" -o "$OUT/vxprove-all-j1.json" ./...
+            side vxprove-all-jn 1 vxprove -mutate -j "$J" -operators all -cache "" -o "$OUT/vxprove-all-jn.json" ./...
+          fi
           side vxprove-gorgon 1 vxprove -mutate -operators arith,cond,logic,boundary,invert-assignments,assign-compound,extreme,return-zero,switch-default-removal,case-swap,incdec,invert-negatives,const-replacement,early-return-removal,invert-loopctrl,defer-removal,if-true,if-false,call-removal,error-check-removal,goroutine-removal,panic-removal,nil-check-removal,loop-body-removal,loop-break-first,variable-replacement -cache "" -o "$OUT/vxprove-gorgon.json" ./...
           side vxprove-go-mutesting 1 vxprove -mutate -operators invert-assignments,remove-self-assignments,arith,invert-bitwise,branch-case,branch-else,branch-if,cond,boundary,expression-remove,loop-break,invert-loopctrl,loop-condition,numbers-decrementer,numbers-incrementer,statement-remove -cache "" -o "$OUT/vxprove-go-mutesting.json" ./...
           if [ "${{ inputs.overhead }}" = true ]; then
@@ -218,6 +228,7 @@ jobs:
         run: |
           go run "$GITHUB_WORKSPACE/bench/scripts/funclits.go" "$PWD" >"$OUT/funclits.json" 2>/dev/null || echo '{}' >"$OUT/funclits.json"
           python3 -I "$GITHUB_WORKSPACE/bench/scripts/compare.py"
+          [ -z "${{ inputs.par }}" ] || python3 -I "$GITHUB_WORKSPACE/bench/scripts/jdiff.py"
       - if: steps.match.outputs.run == '1' && inputs.loop == 'true'
         name: loop (find, prove, apply, measure)
         working-directory: ${{ runner.temp }}/corpus
