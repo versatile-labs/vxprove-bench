@@ -6,6 +6,8 @@ PHASES = set(os.environ.get("PHASES", "block,alloc,bench").split(","))
 NAME = os.environ.get("CORPUS", "corpus")
 BT = os.environ.get("BENCHTIME", "100ms")
 FPBT = os.environ.get("FPBENCHTIME", "50ms")
+FPCOUNT = os.environ.get("FPCOUNT", "6")
+FPPROC = os.environ.get("FPPROC", "1")
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -288,7 +290,7 @@ def bench_fp():
     b = os.path.join(OUT, "bench.budget.json")
     if os.path.exists(b):
         os.remove(b)
-    args = ["-count", "6", "-benchtime", FPBT]
+    args = ["-count", FPCOUNT, "-processes", FPPROC, "-benchtime", FPBT]
     vx_bench(args + ["-budget", b, "-update"], "bench.fp.base")
     reps = []
     for i in range(5):
@@ -352,7 +354,7 @@ def bench_detect(d2):
         b = os.path.join(OUT, "detect.budget.json")
         if os.path.exists(b):
             os.remove(b)
-        args = ["-count", "8", "-benchtime", FPBT]
+        args = ["-count", FPCOUNT, "-processes", FPPROC, "-benchtime", FPBT]
         run([VX, "bench", "-keep-going", "-format", "json", "-o", os.devnull] + args + ["-budget", b, "-update", imp], 1500)
         spin = str(int(0.25 * m))
         out["spin_ns"] = spin
