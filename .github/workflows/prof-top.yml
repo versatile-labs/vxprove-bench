@@ -36,6 +36,17 @@ jobs:
           - {name: fzf, sha: ed173e71e44b2a5fa6264ecf232a153dee6994d0, pkgs: 'github.com/junegunn/fzf/src github.com/junegunn/fzf/src/tui github.com/junegunn/fzf/src/algo github.com/junegunn/fzf/src/util'}
           - {name: lazygit, sha: 10f045b8f93232a03e8522f924e65681b0b210d8, pkgs: 'github.com/jesseduffield/lazygit/pkg/gui/controllers github.com/jesseduffield/lazygit/pkg/gui/controllers/helpers github.com/jesseduffield/lazygit/pkg/commands/git_commands github.com/jesseduffield/lazygit/pkg/gocui github.com/jesseduffield/lazygit/pkg/gui'}
           - {name: caddy, sha: 679806f92d49e5b494200f2e90a93f228203a418, pkgs: 'github.com/caddyserver/caddy/v2/modules/caddyhttp github.com/caddyserver/caddy/v2/modules/caddyhttp/reverseproxy github.com/caddyserver/caddy/v2/modules/caddytls github.com/caddyserver/caddy/v2/caddyconfig/httpcaddyfile github.com/caddyserver/caddy/v2'}
+          - {name: act, sha: HEAD, pkgs: ''}
+          - {name: moby, sha: HEAD, pkgs: ''}
+          - {name: prometheus, sha: HEAD, pkgs: ''}
+          - {name: traefik, sha: HEAD, pkgs: ''}
+          - {name: memos, sha: HEAD, pkgs: ''}
+          - {name: rclone, sha: HEAD, pkgs: ''}
+          - {name: mkcert, sha: HEAD, pkgs: ''}
+          - {name: gitea, sha: HEAD, pkgs: ''}
+          - {name: dive, sha: HEAD, pkgs: ''}
+          - {name: lazydocker, sha: HEAD, pkgs: ''}
+          - {name: etcd, sha: HEAD, pkgs: ''}
     name: ${{ matrix.name }}
     env:
       GOWORK: 'off'
@@ -70,16 +81,25 @@ jobs:
         run: |
           git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
           git fetch -q --depth 1 "https://github.com/versatile-labs/${{ matrix.name }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
+          git rev-parse HEAD >"$OUT/sha.txt"
           timeout 1500 go mod download || echo "go mod download failed" | tee -a "$OUT/runner.txt"
-          go test -count=1 ${{ matrix.pkgs }} >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests" | tee -a "$OUT/runner.txt"
+          PK="${{ matrix.pkgs }}"
+          if [ -z "$PK" ]; then
+            MAX_PKGS=5 python3 -I "$GITHUB_WORKSPACE/bench/scripts/sample_pkgs.py" 2>&1 | tee "$OUT/sample.log"
+            PK=$(tr '\n' ' ' <pkgs.txt 2>/dev/null)
+          fi
+          echo "$PK" >"$OUT/pkgs.txt"
+          if [ -z "$(echo $PK)" ]; then echo "no package with passing tests: skipped" | tee "$OUT/skipped.txt"; fi
+          echo "PKGS=$PK" >>"$GITHUB_ENV"
+          [ -z "$(echo $PK)" ] || go test -count=1 $PK >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests" | tee -a "$OUT/runner.txt"
       - if: steps.match.outputs.run == '1'
         name: measure
         working-directory: ${{ runner.temp }}/corpus
         env:
           CORPUS: ${{ matrix.name }}
-          PKGS: ${{ matrix.pkgs }}
           TOPPHASES: ${{ inputs.phases }}
         run: |
+          [ -s "$OUT/skipped.txt" ] && exit 0
           export VX="$RUNNER_TEMP/bin/vxprof"
           python3 -I "$GITHUB_WORKSPACE/bench/scripts/prof_top.py"
       - if: steps.match.outputs.run == '1' && always()
