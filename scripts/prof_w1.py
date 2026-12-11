@@ -463,7 +463,7 @@ def phase_exact():
             f = os.path.join(OUT, "exact.mem")
             if os.path.exists(f):
                 os.remove(f)
-            run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", f, "-memprofilerate", "1", imp], 1500, {"GOGC": "off"})
+            run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", f, "-memprofilerate", "1", imp], 1500)
             runs.append(owner_pairs(f, names) if os.path.exists(f) else {})
         for n in names:
             nat[(imp, n)] = [r.get(n, (0, 0)) for r in runs]
@@ -476,13 +476,13 @@ def phase_exact():
         if stable:
             res["stable"] += 1
         else:
-            res["varying"].append({"test": k[0] + "." + k[1], "vx": vs, "approx": bool(vruns[0][k].get("alloc_approx"))})
+            res["varying"].append({"test": k[0] + "." + k[1], "vx": vs, "gcs": [r[k].get("alloc_gcs", 0) for r in vruns], "approx": bool(vruns[0][k].get("alloc_approx"))})
         if ndet:
             res["native_exact"] += 1
             if vs[0] == ns[0]:
                 res["native_equal"] += 1
             else:
-                res["misses"].append({"test": k[0] + "." + k[1], "vx": vs[0], "native": ns[0], "approx": bool(vruns[0][k].get("alloc_approx"))})
+                res["misses"].append({"test": k[0] + "." + k[1], "vx": vs[0], "gcs": vruns[0][k].get("alloc_gcs", 0), "native": ns[0], "approx": bool(vruns[0][k].get("alloc_approx"))})
         else:
             res["native_varies"] += 1
     return res
