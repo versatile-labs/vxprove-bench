@@ -99,7 +99,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -n "${{ inputs.prune_from }}" ]; then
-            gh run download "${{ inputs.prune_from }}" -R "$GITHUB_REPOSITORY" -n "select-${{ matrix.name }}" -p prune.json -D "$OUT" 2>/dev/null && [ -f "$OUT/prune.json" ] && { echo "prune reused from run ${{ inputs.prune_from }}" | tee -a "$OUT/runner.txt"; exit 0; }
+            mkdir -p "$RUNNER_TEMP/reuse" && gh run download "${{ inputs.prune_from }}" -R "$GITHUB_REPOSITORY" -n "select-${{ matrix.name }}" -D "$RUNNER_TEMP/reuse" 2>/dev/null && [ -f "$RUNNER_TEMP/reuse/prune.json" ] && { cp "$RUNNER_TEMP/reuse/prune.json" "$OUT/prune.json"; echo "prune reused from run ${{ inputs.prune_from }}" | tee -a "$OUT/runner.txt"; exit 0; }
           fi
           timeout 5400 vxaudit -mutate -prune -cache "" -o "$OUT/prune.json" ./... >"$OUT/prune.log" 2>&1 || echo "prune did not finish" | tee -a "$OUT/runner.txt"
           git checkout -q -- . && git clean -qfd
