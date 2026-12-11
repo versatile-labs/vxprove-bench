@@ -1,0 +1,83 @@
+name: ci-vxtest
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the vxaudit and vxtest binaries
+        required: true
+      names:
+        description: Comma-separated corpus names
+        default: gin
+      commits:
+        description: Go commits replayed per repository
+        default: '10'
+      depth:
+        description: Commits of history fetched per repository
+        default: '400'
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        run: |
+          all='[{"name":"zap","repo":"uber-go/zap","sha":"4892335e05f14bce8a98a69a577fcf3844a42623"},{"name":"gin","repo":"gin-gonic/gin","sha":"73726dc606796a025971fe451f0aa6f1b9b847f6"}]'
+          m=$(echo "$all" | jq -c --arg n "${{ inputs.names }}" '($n | split(",")) as $l | [.[] | select(.name as $x | $l | index($x))]')
+          echo "matrix=$m" >>"$GITHUB_OUTPUT"
+  replay:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: ci-vxtest ${{ matrix.name }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/bin"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxtest -D "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/"*
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          { echo "nproc: $(nproc)"; go version; } | tee -a "$OUT/runner.txt"
+      - name: corpus
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth "${{ inputs.depth }}" "https://github.com/${{ matrix.repo }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
+          go mod download
+          go test -count=1 ./... >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests; failing tests are compared between parent and commit" | tee -a "$OUT/runner.txt"
+      - name: cold first commit
+        working-directory: ${{ runner.temp }}/corpus
+        run: |
+          now() { date +%s%N; }
+          t=$(now); GOCACHE=$(mktemp -d) go test -count=1 ./... >/dev/null 2>&1 || true; g=$(( ($(now)-t)/1000000 ))
+          t=$(now); GOCACHE=$(mktemp -d) vxtest -cache "$RUNNER_TEMP/vxcache" -all ./... >/dev/null 2>&1 || true; v=$(( ($(now)-t)/1000000 ))
+          echo "cold first commit: go test ${g}ms, vxtest seeding ${v}ms, extra cost $((v-g))ms" | tee "$OUT/cold.txt"
+          ls "$RUNNER_TEMP/vxcache" | wc -l | sed 's/^/vxtest cache entries after seeding: /' | tee -a "$OUT/cold.txt"
+      - name: replay
+        working-directory: ${{ runner.temp }}/corpus
+        run: |
+          timeout 6000 vxaudit ci -replay "${{ inputs.commits }}" -runs 1 -map-every 3 -vxtest-cache "$RUNNER_TEMP/vxcache" -vxtest "$RUNNER_TEMP/bin/vxtest" -measure-out "$OUT/ci.json" ./... >"$OUT/ci.md" 2>"$OUT/ci.log" || echo "replay failed" | tee -a "$OUT/runner.txt"
+          jq -r '[.commits[] | select(.skipped=="" or .skipped==null) | select((.ci_ms|length)>0 and (.full_ms|length)>0) | {sha:.sha[0:10], ci:(.ci_ms|sort|.[(length/2|floor)]), go:(.full_ms|sort|.[(length/2|floor)]), diff:.diff}] as $c | "commits \($c|length)\ngeomean ci/go \(([$c[]|select(.go>0 and .ci>0)|(.ci/.go|log)]|add/length|exp))\ncommits ci>go \([$c[]|select(.ci>.go)]|length)\nchanged outcomes \([$c[].diff]|add)\n" + ([$c[]|"\(.sha) go \(.go)ms ci \(.ci)ms"]|join("\n"))' "$OUT/ci.json" | tee "$OUT/summary.txt"
+          { echo "### ${{ matrix.name }}"; cat "$OUT/cold.txt" "$OUT/summary.txt"; cat "$OUT/ci.md"; } >>"$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-vxtest-${{ matrix.name }}
+          path: out
