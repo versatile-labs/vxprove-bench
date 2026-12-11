@@ -368,7 +368,7 @@ def find_bench_loop(imp_dir, fname):
     return None
 
 
-def bench_detect(d2):
+def bench_detect(d2, paired=False):
     out = {"candidates": 0}
     cands = []
     for r in (d2 or {}).get("benchmarks") or []:
@@ -402,13 +402,15 @@ def bench_detect(d2):
         if os.path.exists(b):
             os.remove(b)
         args = ["-count", FPCOUNT, "-processes", FPPROC, "-benchtime", FPBT]
-        run([VX, "bench", "-keep-going", "-format", "json", "-o", os.devnull] + args + ["-budget", b, "-update", imp], 1500)
+        if not paired:
+            run([VX, "bench", "-keep-going", "-format", "json", "-o", os.devnull] + args + ["-budget", b, "-update", imp], 1500)
         spin = str(int(0.25 * m))
         out["spin_ns"] = spin
         reps = []
         for i in range(5):
             o = os.path.join(OUT, "detect.%d.json" % i)
-            rc, w, _, err = run([VX, "bench", "-keep-going", "-format", "json", "-o", o] + args + ["-budget", b, imp], 1500, {"VXPROF_SPIN_NS": spin})
+            gate = ["-against", "HEAD"] if paired else ["-budget", b]
+            rc, w, _, err = run([VX, "bench", "-keep-going", "-format", "json", "-o", o] + args + gate + [imp], 3000, {"VXPROF_SPIN_NS": spin})
             dd = load(o) or {}
             regs = [(v["test"], v["metric"], v["delta_pct"]) for v in dd.get("verdicts") or [] if v.get("regression")]
             reps.append({"rc": rc, "regressions": regs})
@@ -566,6 +568,23 @@ def phase_wall():
     return res
 
 
+def phase_paired():
+    res = {"corpus": NAME}
+    if not has_bench():
+        res["no_benchmarks"] = True
+        return res
+    reps = []
+    for i in range(3):
+        o = os.path.join(OUT, "paired.same%d.json" % i)
+        rc, w, _, err = run([VX, "bench", "-keep-going", "-format", "json", "-o", o, "-against", "HEAD", "-benchtime", FPBT], 3000)
+        d = load(o) or {}
+        reps.append({"rc": rc, "wall": w, "regressions": [(v["test"], v["metric"], v.get("delta_pct")) for v in d.get("verdicts") or [] if v.get("regression")], "verdicts": len(d.get("verdicts") or []), "err": err[-300:]})
+    res["same"] = reps
+    rc, w, d2, err = vx_bench(["-count", FPCOUNT, "-processes", FPPROC, "-benchtime", FPBT], "paired.base")
+    res["detect"] = bench_detect(d2, True)
+    return res
+
+
 def phase_benchwall():
     res = {"corpus": NAME}
     if not has_bench():
@@ -585,7 +604,7 @@ def phase_benchwall():
     return res
 
 
-for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench), ("exact", phase_exact), ("wall", phase_wall), ("benchwall", phase_benchwall)):
+for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench), ("exact", phase_exact), ("wall", phase_wall), ("benchwall", phase_benchwall), ("paired", phase_paired)):
     if ph in PHASES:
         try:
             r = fn()

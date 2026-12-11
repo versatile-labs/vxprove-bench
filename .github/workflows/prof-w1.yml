@@ -61,10 +61,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          gh release download "${{ inputs.tag || 'vxprof-w1-9' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          gh release download "${{ inputs.tag || 'vxprof-w1-10' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
           chmod +x "$RUNNER_TEMP/bin/vxprof"
           test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
-          { echo "nproc: $(nproc)"; lscpu | grep -E 'Model name' || true; go version; echo "tag: ${{ inputs.tag || 'vxprof-w1-9' }}"; } | tee "$OUT/runner.txt"
+          { echo "nproc: $(nproc)"; lscpu | grep -E 'Model name' || true; go version; echo "tag: ${{ inputs.tag || 'vxprof-w1-10' }}"; } | tee "$OUT/runner.txt"
       - if: steps.match.outputs.run == '1'
         name: corpus
         run: |
@@ -76,7 +76,7 @@ jobs:
         name: measure
         working-directory: ${{ runner.temp }}/corpus
         env:
-          PHASES: ${{ inputs.phases || 'wall' }}
+          PHASES: ${{ inputs.phases || 'exact,wall,benchwall,paired' }}
           CORPUS: ${{ matrix.name }}
           FPCOUNT: '3'
           FPPROC: '4'
