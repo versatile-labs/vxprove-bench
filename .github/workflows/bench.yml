@@ -170,7 +170,7 @@ jobs:
               ls "$OUT/$peer".* >/dev/null 2>&1 && continue
               ls "$d/$peer".* >/dev/null 2>&1 || continue
               cp "$d/$peer".* "$OUT/" 2>/dev/null
-              [ "$peer" = go-mutesting ] && cp "$d"/go-mutesting-xt.build.log "$OUT/" 2>/dev/null
+              if [ "$peer" = go-mutesting ]; then cp "$d"/go-mutesting-xt.build.log "$OUT/" 2>/dev/null || true; fi
               echo "$peer from run $id" | tee -a "$OUT/baseline.txt"
             done
           done
