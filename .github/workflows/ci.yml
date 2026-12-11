@@ -17,6 +17,9 @@ on:
       map_every:
         description: Commits that share one recorded impact map
         default: '3'
+      runner:
+        description: How the tests run, binaries or gotest
+        default: binaries
       depth:
         description: Commits of history fetched per repository
         default: '400'
@@ -73,7 +76,7 @@ jobs:
       - name: replay
         working-directory: ${{ runner.temp }}/corpus
         run: |
-          timeout 19000 vxaudit ci -replay "${{ inputs.commits }}" -runs "${{ inputs.runs }}" -map-every "${{ inputs.map_every }}" -measure-out "$OUT/ci.json" ./... >"$OUT/ci.md" 2>"$OUT/ci.log" || echo "replay failed" | tee -a "$OUT/runner.txt"
+          timeout 19000 vxaudit ci -replay "${{ inputs.commits }}" -runs "${{ inputs.runs }}" -map-every "${{ inputs.map_every }}" -runner "${{ inputs.runner }}" -measure-out "$OUT/ci.json" ./... >"$OUT/ci.md" 2>"$OUT/ci.log" || echo "replay failed" | tee -a "$OUT/runner.txt"
           sed "s/^### .*: /### ${{ matrix.name }}: /" "$OUT/ci.md" | tee -a "$GITHUB_STEP_SUMMARY" || true
       - if: always()
         uses: actions/upload-artifact@v4
