@@ -445,7 +445,7 @@ def owner_pairs(path, names):
 
 
 def phase_exact():
-    res = {"corpus": NAME, "misses": [], "varying": [], "total": 0, "stable": 0, "native_exact": 0, "native_varies": 0, "native_equal": 0}
+    res = {"corpus": NAME, "misses": [], "varying": [], "total": 0, "stable": 0, "native_exact": 0, "native_varies": 0, "native_equal": 0, "varies_inside": 0, "agree": 0}
     vruns = []
     for i in range(5):
         rc, wall, data, err = vx_tests(["-top", "1", "-alloc"], "exact.vx%d" % i)
@@ -461,7 +461,7 @@ def phase_exact():
     nat = {}
     for imp, names in byPkg.items():
         runs = []
-        for i in range(3):
+        for i in range(15):
             f = os.path.join(OUT, "exact.mem")
             if os.path.exists(f):
                 os.remove(f)
@@ -487,6 +487,11 @@ def phase_exact():
                 res["misses"].append({"test": k[0] + "." + k[1], "vx": vs[0], "gcs": vruns[0][k].get("alloc_gcs", 0), "native": ns[0], "approx": bool(vruns[0][k].get("alloc_approx"))})
         else:
             res["native_varies"] += 1
+            if all(min(n[j] for n in ns) <= vs[0][j] <= max(n[j] for n in ns) for j in (0, 1)):
+                res["varies_inside"] += 1
+            else:
+                res["misses"].append({"test": k[0] + "." + k[1], "vx": vs[0], "native_range": [[min(n[j] for n in ns), max(n[j] for n in ns)] for j in (0, 1)]})
+    res["agree"] = res["native_equal"] + res["varies_inside"]
     return res
 
 
