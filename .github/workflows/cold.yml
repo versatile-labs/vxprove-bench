@@ -59,6 +59,7 @@ jobs:
           git rev-parse HEAD >"$OUT/sha.txt"
           timeout 1200 go mod download 2>"$OUT/modload.log" || echo "go mod download failed or timed out" | tee -a "$OUT/runner.txt"
           python3 -I "$GITHUB_WORKSPACE/bench/scripts/sample_pkgs.py" 2>&1 | tee "$OUT/sample.log"
+          cp pkgs.txt "$OUT/pkgs.txt" 2>/dev/null || true
           if [ ! -s pkgs.txt ]; then echo "no package with passing tests: skipped" | tee "$OUT/skipped.txt"; fi
       - name: measure
         working-directory: ${{ runner.temp }}/corpus
@@ -97,7 +98,7 @@ jobs:
           go run "$GITHUB_WORKSPACE/bench/scripts/funclits.go" "$PWD" >"$OUT/funclits.json" 2>/dev/null || echo '{}' >"$OUT/funclits.json"
           python3 -I "$GITHUB_WORKSPACE/bench/scripts/compare.py" || true
           mkdir -p "$OUT/pack"
-          cp "$OUT"/parity.json "$OUT"/sample.json "$OUT"/sample.log "$OUT"/sha.txt "$OUT"/runner.txt "$OUT"/skipped.txt "$OUT"/*.time "$OUT"/*.rc "$OUT"/gremlins.json "$OUT"/vxprove-gremlins.json "$OUT"/vxprove-gorgon.json "$OUT/pack/" 2>/dev/null || true
+          cp "$OUT"/parity.json "$OUT"/sample.json "$OUT"/pkgs.txt "$OUT"/sample.log "$OUT"/sha.txt "$OUT"/runner.txt "$OUT"/skipped.txt "$OUT"/*.time "$OUT"/*.rc "$OUT"/gremlins.json "$OUT"/vxprove-gremlins.json "$OUT"/vxprove-gorgon.json "$OUT/pack/" 2>/dev/null || true
           for f in "$OUT"/*.log; do tail -n 40 "$f" >"$OUT/pack/$(basename "$f").tail"; done 2>/dev/null || true
           cp "$OUT/gorgon.1.log" "$OUT/pack/" 2>/dev/null || true
           gzip -f "$OUT"/pack/*.json 2>/dev/null || true

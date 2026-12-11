@@ -377,6 +377,10 @@ details = []
 for name, how, fn in peers_meta:
     tm = timing(name)
     muts, extra = fn()
+    if muts is not None and os.path.exists(os.path.join(OUT, 'pkgs.txt')):
+        sel = {os.path.normpath(l.strip()) for l in open(os.path.join(OUT, 'pkgs.txt')) if l.strip()}
+        sel = {'' if d == '.' else d for d in sel}
+        muts = [m for m in muts if os.path.dirname(m['file']) in sel]
     rec = {'how': how, **tm}
     if text(name + '.variant'):
         rec['variant'] = text(name + '.variant').strip()
