@@ -12,6 +12,9 @@ on:
       bin:
         description: Release asset name
         default: vxaudit
+      budget_s:
+        description: vxaudit -budget in seconds (0 = off)
+        default: '960'
       max_pkgs:
         description: Packages mutated per repository (largest non-test line count, with passing tests)
         default: '5'
@@ -66,6 +69,7 @@ jobs:
         run: |
           [ -s pkgs.txt ] || exit 0
           trap '' TERM HUP
+          BUDGET=${{ inputs.budget_s }}
           PKGS=$(tr '\n' ' ' <pkgs.txt)
           side() {
             name=$1; run=$2; cap=$3; shift 3
@@ -76,8 +80,8 @@ jobs:
           }
           GR=arith,boundary,cond,incdec,invert-negatives
           GO=arith,cond,logic,boundary,invert-assignments,assign-compound,extreme,return-zero,switch-default-removal,case-swap,incdec,invert-negatives,const-replacement,early-return-removal,invert-loopctrl,defer-removal,if-true,if-false,call-removal,error-check-removal,goroutine-removal,panic-removal,nil-check-removal,loop-body-removal,loop-break-first,variable-replacement
-          side vxprove-gremlins 1 1020 vxprove -mutate -operators $GR -cache "" -o "$OUT/vxprove-gremlins.json" $PKGS
-          side vxprove-gorgon 1 1020 vxprove -mutate -operators $GO -cache "" -o "$OUT/vxprove-gorgon.json" $PKGS
+          side vxprove-gremlins 1 1020 vxprove -mutate -budget ${BUDGET}s -operators $GR -cache "" -o "$OUT/vxprove-gremlins.json" $PKGS
+          side vxprove-gorgon 1 1020 vxprove -mutate -budget ${BUDGET}s -operators $GO -cache "" -o "$OUT/vxprove-gorgon.json" $PKGS
           git checkout -q -- . && git clean -qfd
           side gremlins 1 960 timeout -s INT --kill-after=60 900 gremlins unleash --output "$OUT/gremlins.json" $PKGS
           git checkout -q -- . && git clean -qfd

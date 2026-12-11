@@ -65,7 +65,7 @@ def cls_of(name):
         return exact[s]
     if 'boundary' in s:
         return 'boundary'
-    if 'increment' in s or 'incdec' in s:
+    if 'increment' in s or 'incdec' in s or 'inc_dec' in s:
         return 'incdec'
     if 'invert_negatives' in s:
         return 'invert_negatives'
