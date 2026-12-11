@@ -74,7 +74,7 @@ jobs:
         working-directory: ${{ runner.temp }}/corpus
         run: |
           timeout 6000 vxaudit ci -replay "${{ inputs.commits }}" -runs 1 -map-every 3 -vxtest-cache "$RUNNER_TEMP/vxcache" -vxtest "$RUNNER_TEMP/bin/vxtest" -measure-out "$OUT/ci.json" ./... >"$OUT/ci.md" 2>"$OUT/ci.log" || echo "replay failed" | tee -a "$OUT/runner.txt"
-          jq -r '[.commits[] | select(.skipped=="" or .skipped==null) | select((.ci_ms|length)>0 and (.full_ms|length)>0) | {sha:.sha[0:10], ci:(.ci_ms|sort|.[(length/2|floor)]), go:(.full_ms|sort|.[(length/2|floor)]), diff:.diff}] as $c | "commits \($c|length)\ngeomean ci/go \(([$c[]|select(.go>0 and .ci>0)|(.ci/.go|log)]|add/length|exp))\ncommits ci>go \([$c[]|select(.ci>.go)]|length)\nchanged outcomes \([$c[].diff]|add)\n" + ([$c[]|"\(.sha) go \(.go)ms ci \(.ci)ms"]|join("\n"))' "$OUT/ci.json" | tee "$OUT/summary.txt"
+          jq -r '[.commits[] | select(.skipped=="" or .skipped==null) | select((.ci_ms|length)>0 and (.full_ms|length)>0) | {sha:.sha[0:10], ci:(.ci_ms|sort|.[(length/2|floor)]), go:(.full_ms|sort|.[(length/2|floor)]), diff:.changed_outcomes}] as $c | "commits \($c|length)\ngeomean ci/go \(([$c[]|select(.go>0 and .ci>0)|(.ci/.go|log)]|add/length|exp))\ncommits ci>go \([$c[]|select(.ci>.go)]|length)\nchanged outcomes \([$c[].diff]|add)\n" + ([$c[]|"\(.sha) go \(.go)ms ci \(.ci)ms"]|join("\n"))' "$OUT/ci.json" | tee "$OUT/summary.txt"
           { echo "### ${{ matrix.name }}"; cat "$OUT/cold.txt" "$OUT/summary.txt"; cat "$OUT/ci.md"; } >>"$GITHUB_STEP_SUMMARY" || true
       - if: always()
         uses: actions/upload-artifact@v4
