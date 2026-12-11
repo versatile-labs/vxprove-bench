@@ -522,6 +522,15 @@ def phase_exact():
             else:
                 res["misses"].append({"test": k[0] + "." + k[1], "vx": vs[0], "native_range": [[min(n[j] for n in ns), max(n[j] for n in ns)] for j in (0, 1)]})
     res["agree"] = res["native_equal"] + res["varies_inside"]
+    out = tot = 0
+    for k in keys:
+        ns = nat[k]
+        for i in range(len(ns)):
+            rest = ns[:i] + ns[i + 1:]
+            tot += 1
+            if not all(min(n[j] for n in rest) <= ns[i][j] <= max(n[j] for n in rest) for j in (0, 1)):
+                out += 1
+    res["native_loo_outside"], res["native_loo_total"] = out, tot
     return res
 
 
