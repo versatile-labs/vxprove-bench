@@ -45,7 +45,11 @@ jobs:
       - name: match
         id: match
         run: |
-          if [ -z "${{ inputs.corpora }}" ] || echo "${{ matrix.name }}" | grep -Eq "${{ inputs.corpora }}"; then echo "run=1" >>"$GITHUB_OUTPUT"; fi
+          re='${{ inputs.corpora }}'
+          if [ -z "$re" ]; then
+            if echo '${{ github.event.head_commit.message }}' | grep -q '\[full\]'; then re='.'; else re='^(uuid|mux|golang-lru|cobra)$'; fi
+          fi
+          if echo "${{ matrix.name }}" | grep -Eq "$re"; then echo "run=1" >>"$GITHUB_OUTPUT"; fi
       - if: steps.match.outputs.run == '1'
         uses: actions/checkout@v4
         with:
