@@ -1,0 +1,12 @@
+[
+ {"name":"uuid-parse","repo":"google/uuid","post":"4e1e17316e4a206b8b11403acb93bdb059f26820","pkg":".","bench":"BenchmarkParse","only":"\\.Parse$"},
+ {"name":"uuid-parsebytes","repo":"google/uuid","post":"7508f98c71a281f5cb9aa8cdcbe736a7f146919e","pkg":".","bench":"BenchmarkParseBytes","only":"\\.ParseBytes$"},
+ {"name":"uuid-json","repo":"google/uuid","post":"1c7b0fea16fe1bb45bff5ee4e53858cbbc160786","pkg":".","bench":"BenchmarkUUID_UnmarshalJSON","only":"\\.UnmarshalJSON$"},
+ {"name":"mux-newroute","repo":"gorilla/mux","post":"de7178dc9dffadc3cf56bece3962737e8b0710b8","pkg":".","bench":"BenchmarkNewRouter","only":"\\.newRouteRegexp$"},
+ {"name":"prom-labelsig","repo":"prometheus/common","post":"504267170d12cfc6b89551bab4eb23b9f5590b78","pkg":"./model","bench":"BenchmarkLabelToSignatureTriple","only":"\\.LabelsToSignature$"},
+ {"name":"prom-time","repo":"prometheus/common","post":"8b99aea5d8085de523f583ef1b73a832c44fbae2","pkg":"./model","bench":"BenchmarkUnmarshalTime","only":"\\.UnmarshalJSON$"},
+ {"name":"echo-static","repo":"labstack/echo","post":"5aa876b5f370165a8221969eec940af24db392d7","pkg":".","bench":"BenchmarkRouterStaticRoutes","only":"\\.findStaticChild$"},
+ {"name":"logrus-log","repo":"sirupsen/logrus","post":"560daa44bf74b6ebd6b88cc0aac6c0ae91ca3432","pkg":".","bench":"BenchmarkLoggerLog","only":"\\.Log$"},
+ {"name":"zap-json","repo":"uber-go/zap","post":"5a27bab892609ff777311bab2a10e67b656245b3","pkg":"./zapcore","bench":"BenchmarkZapJSON","only":"\\.safeAddString$"},
+ {"name":"testify-splitlines","repo":"stretchr/testify","post":"b65e32b7e1770d0bf8ab0491dc8712baa40b4b16","pkg":"./difflib","bench":"BenchmarkSplitLines10000","only":"\\.SplitLines$"}
+]

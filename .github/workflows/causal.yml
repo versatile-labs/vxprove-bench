@@ -1,0 +1,90 @@
+name: causal
+on:
+  push:
+    branches: [causal]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the vxprof binary
+        default: vxprof-w1-20
+      cases:
+        description: Regex over the case names (empty = all)
+        default: ''
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: pick
+        id: pick
+        run: |
+          re='${{ inputs.cases }}'
+          [ -z "$re" ] && re='.'
+          python3 - "$re" >>"$GITHUB_OUTPUT" <<'PY'
+          import json, re, sys
+          cases = json.load(open("scripts/causal_cases.json"))
+          inc = [{"name": c["name"]} for c in cases if re.search(sys.argv[1], c["name"])]
+          print("matrix=" + json.dumps({"include": inc}))
+          PY
+  eval:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: ${{ matrix.name }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: bench
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
+          gh release download "${{ inputs.tag || 'vxprof-w1-20' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/vxprof"
+      - name: evaluate
+        run: |
+          export VX="$RUNNER_TEMP/bin/vxprof"
+          python3 -B "$GITHUB_WORKSPACE/bench/scripts/causal_eval.py" "${{ matrix.name }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: causal-${{ matrix.name }}
+          path: out
+          retention-days: 30
+  table:
+    needs: eval
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: causal-*
+          path: res
+      - name: table
+        run: |
+          python3 - >>"$GITHUB_STEP_SUMMARY" <<'PY'
+          import glob, json
+          print("| case | function | predicted % | real % | ratio | verdict |")
+          print("|---|---|---|---|---|---|")
+          for f in sorted(glob.glob("res/*/causal.result.json")):
+              d = json.load(open(f))
+              g = lambda k: "n/a" if d.get(k) is None else "%.2f" % d[k]
+              print("| %s | %s | %s | %s | %s | %s |" % (d.get("case"), d.get("function", ""), g("predicted_gain_pct"), g("real_gain_pct"), g("ratio"), d.get("verdict") or d.get("error") or d.get("shim_failed", "")[:40]))
+          PY
