@@ -169,7 +169,12 @@ def parse_gorgon():
             head = re.split(r'\s{2,}', ln.strip())
             vals = rows[i + 1].split()
             if len(vals) == len(head):
-                extra['table'] = dict(zip(head, vals))
+                prev = extra.get('table') or {}
+                cur = dict(zip(head, vals))
+                for k, v in cur.items():
+                    if k != 'Mutation Score' and v.isdigit() and str(prev.get(k, '')).isdigit():
+                        cur[k] = str(int(v) + int(prev[k]))
+                extra['table'] = cur
         if re.match(r'^[A-Z][A-Za-z ]+:\s*$', ln):
             section = ln.strip().rstrip(':').lower()
             continue
