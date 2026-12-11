@@ -1,0 +1,97 @@
+name: scale
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the vxaudit binary
+        required: true
+      bin:
+        description: Release asset holding the binary
+        default: vxaudit
+      corpora:
+        description: Regex over the corpus names (empty = all)
+        default: ''
+      repeats:
+        description: Timed runs per input size
+        default: '7'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      any: ${{ steps.plan.outputs.any }}
+    steps:
+      - id: plan
+        env:
+          FILTER: ${{ inputs.corpora }}
+        run: |
+          cat >all.tsv <<'TSV'
+          uuid	google/uuid	2d3c2a9cc518326daf99a383f07c4d3c44317e4d
+          cobra	spf13/cobra	adbc8813901bba65827259daa8e22ff94ec1f30e
+          zap	uber-go/zap	4892335e05f14bce8a98a69a577fcf3844a42623
+          gin	gin-gonic/gin	73726dc606796a025971fe451f0aa6f1b9b847f6
+          chi	go-chi/chi	3a33ba578e0dd93444e0ff386cc26e665d92e31e
+          echo	labstack/echo	59aacddc4a13904b8a80a76f1ec838c495b5feca
+          viper	spf13/viper	394040caccbdf5821fa6839386a35f0fb1b1ee9e
+          golang-lru	hashicorp/golang-lru	d8515860cebc7b25ff2d29fada3f10a43611c28b
+          prometheus-common	prometheus/common	261004127306ec7d79df97ee04ab87e894502d4b
+          logrus	sirupsen/logrus	6d6a132bc03324d4ceb78e1b927f995d014cda20
+          testify	stretchr/testify	959dbdacf1533e155162811ea90c90117a420463
+          mux	gorilla/mux	b4617d0b9670ad14039b2739167fd35a60f557c5
+          validator	go-playground/validator	19397f2388e436535f8705c7f8eae3521d9b4e6e
+          TSV
+          sed -i 's/^ *//' all.tsv
+          if [ -n "$FILTER" ]; then awk -F'\t' '{print}' all.tsv | grep -E "^($FILTER)\s" >sel.tsv || true; else cp all.tsv sel.tsv; fi
+          matrix=$(jq -Rn '[inputs | split("\t") | {name: .[0], repo: .[1], sha: .[2]}]' <sel.tsv | jq -c '{include: .}')
+          echo "matrix=$matrix" >>"$GITHUB_OUTPUT"
+          echo "any=$([ -s sel.tsv ] && echo 1 || echo 0)" >>"$GITHUB_OUTPUT"
+  scale:
+    needs: plan
+    if: needs.plan.outputs.any == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    name: scale ${{ matrix.name }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p "${{ inputs.bin }}" -D "$RUNNER_TEMP/bin"
+          [ "${{ inputs.bin }}" = vxaudit ] || mv "$RUNNER_TEMP/bin/${{ inputs.bin }}" "$RUNNER_TEMP/bin/vxaudit"
+          chmod +x "$RUNNER_TEMP/bin/vxaudit"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          { echo "nproc: $(nproc)"; go version; } | tee -a "$OUT/runner.txt"
+      - name: corpus
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 1 "https://github.com/${{ matrix.repo }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
+          go mod download
+      - name: scale
+        working-directory: ${{ runner.temp }}/corpus
+        run: |
+          start=$(date +%s)
+          timeout 6000 vxaudit -scale -perf=false -format json -o "$OUT/scale.json" ./... >"$OUT/scale.log" 2>"$OUT/scale.err" || echo "scale did not finish" | tee -a "$OUT/runner.txt"
+          echo "wall_seconds: $(( $(date +%s) - start ))" | tee -a "$OUT/runner.txt"
+          grep 'scale:' "$OUT/scale.err" | tail -1 | sed "s/^/${{ matrix.name }} /" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -r '.findings[] | select(.rule|test("^VXA21")) | "\(.rule) \(.file):\(.line) \(.message)"' "$OUT/scale.json" 2>/dev/null | tee "$OUT/proven.txt" | tee -a "$GITHUB_STEP_SUMMARY" || true
+          jq '[.passes[] | select(.name=="scale")]' "$OUT/scale.json" >"$OUT/cost.json" 2>/dev/null || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scale-${{ matrix.name }}
+          path: out
