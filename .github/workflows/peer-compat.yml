@@ -146,7 +146,7 @@ jobs:
               start=$(date +%s.%N)
               case $tool in
                 gremlins) gremlins unleash >"$GITHUB_WORKSPACE/out/$corpus.$tool.$i.out" 2>&1 ;;
-                vxaudit) vxaudit gremlins unleash >"$GITHUB_WORKSPACE/out/$corpus.$tool.$i.out" 2>&1 ;;
+                vxaudit) vxaudit -mutate -operators arith,cond,boundary,incdec,invert-negatives -q ./... >"$GITHUB_WORKSPACE/out/$corpus.$tool.$i.out" 2>&1 ;;
               esac
               end=$(date +%s.%N)
               echo "$corpus $tool run=$i wall=$(echo "$end - $start" | bc)" | tee -a "$GITHUB_WORKSPACE/out/times.txt"
