@@ -107,9 +107,9 @@ jobs:
         with:
           name: golden
           path: out
-  speed:
+  race:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
     env:
       GOWORK: 'off'
       GOTOOLCHAIN: auto
@@ -124,35 +124,37 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/bin" out
           GOBIN="$RUNNER_TEMP/bin" go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/aclfe/gorgon/cmd/gorgon@a31d40605c1c63a6beb48a41fc2f15e6969ce41e
           gh release download "$(cat speed-tag)" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/bin"
           chmod +x "$RUNNER_TEMP/bin/vxaudit"
           echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
-          { echo "nproc: $(nproc)"; lscpu | grep 'Model name'; free -m | sed -n 2p; } | tee out/runner.txt
-      - name: corpus
+          { echo "nproc: $(nproc)"; lscpu | grep 'Model name'; } | tee out/runner.txt
+      - name: corpora
         run: |
-          git init -q "$RUNNER_TEMP/uuid" && cd "$RUNNER_TEMP/uuid"
-          git fetch -q --depth 1 https://github.com/google/uuid 2d3c2a9cc518326daf99a383f07c4d3c44317e4d && git checkout -q FETCH_HEAD
-          go mod download
-          go test -count=1 ./... >"$GITHUB_WORKSPACE/out/warmup.log" 2>&1 || true
-      - name: race the tools
+          for spec in uuid=google/uuid@2d3c2a9cc518326daf99a383f07c4d3c44317e4d lru=hashicorp/golang-lru@d8515860cebc7b25ff2d29fada3f10a43611c28b; do
+            name=${spec%%=*}; rest=${spec#*=}; repo=${rest%@*}; sha=${rest#*@}
+            git init -q "$RUNNER_TEMP/$name" && cd "$RUNNER_TEMP/$name"
+            git fetch -q --depth 1 "https://github.com/$repo" "$sha" && git checkout -q FETCH_HEAD
+            go mod download; go test -count=1 ./... >/dev/null 2>&1 || true
+            cd "$GITHUB_WORKSPACE"
+          done
+      - name: race
         run: |
-          cd "$RUNNER_TEMP/uuid"
-          T=/usr/bin/time; test -x $T || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
           for i in 1 2 3; do
-            for tool in $(printf 'gremlins\ngorgon\nvxaudit\n' | shuf); do
-              git checkout -q -f . && git clean -qfdx -e go.sum
+            for job in $(printf 'uuid:gremlins\nuuid:vxaudit\nlru:gremlins\nlru:vxaudit\n' | shuf); do
+              corpus=${job%%:*}; tool=${job##*:}
+              cd "$RUNNER_TEMP/$corpus" && git checkout -q -f . && git clean -qfdx -e go.sum
               start=$(date +%s.%N)
               case $tool in
-                gremlins) gremlins unleash >"$GITHUB_WORKSPACE/out/$tool.$i.out" 2>&1 ;;
-                gorgon) gorgon -show-survived . >"$GITHUB_WORKSPACE/out/$tool.$i.out" 2>&1 ;;
-                vxaudit) vxaudit -mutate -cache= -trace-phases -q ./... >"$GITHUB_WORKSPACE/out/$tool.$i.out" 2>"$GITHUB_WORKSPACE/out/$tool.$i.err" ;;
+                gremlins) gremlins unleash >"$GITHUB_WORKSPACE/out/$corpus.$tool.$i.out" 2>&1 ;;
+                vxaudit) vxaudit gremlins unleash >"$GITHUB_WORKSPACE/out/$corpus.$tool.$i.out" 2>&1 ;;
               esac
               end=$(date +%s.%N)
-              echo "$tool run=$i wall=$(echo "$end - $start" | bc)" | tee -a "$GITHUB_WORKSPACE/out/times.txt"
+              echo "$corpus $tool run=$i wall=$(echo "$end - $start" | bc)" | tee -a "$GITHUB_WORKSPACE/out/times.txt"
+              cd "$GITHUB_WORKSPACE"
             done
           done
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: speed
+          name: race
           path: out
