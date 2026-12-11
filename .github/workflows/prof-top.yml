@@ -1,0 +1,90 @@
+name: prof-top
+on:
+  push:
+    branches: [prof-w1]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the vxprof binary
+        required: true
+      repos:
+        description: Regex over the repository names (empty = all)
+        default: ''
+      phases:
+        description: Comma list of exact, stable, cpuwall
+        default: 'exact,stable,cpuwall'
+permissions:
+  contents: read
+jobs:
+  top:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {name: awesome-go, sha: a8277a047c3c79ac6799ed0cc80554bb8b92d16f, pkgs: 'github.com/avelino/awesome-go/pkg/markdown github.com/avelino/awesome-go/pkg/slug'}
+          - {name: ollama, sha: 784dd544291825e8f5f064672dc2bd7f4d9345ed, pkgs: 'github.com/ollama/ollama/cmd/launch github.com/ollama/ollama/server github.com/ollama/ollama/mlx github.com/ollama/ollama/model/parsers github.com/ollama/ollama/mlxrunner'}
+          - {name: kubernetes, sha: 3596eb69d25147bd790810090712c79f02426b90, pkgs: 'k8s.io/kubernetes/pkg/apis/core/validation k8s.io/kubernetes/pkg/kubelet k8s.io/kubernetes/pkg/kubelet/kuberuntime k8s.io/kubernetes/pkg/scheduler k8s.io/kubernetes/test/integration/scheduler_perf'}
+          - {name: frp, sha: a2c975efb5e55102068065d61cfc17ffe34e939d, pkgs: 'github.com/fatedier/frp/server github.com/fatedier/frp/client github.com/fatedier/frp/pkg/config/v1 github.com/fatedier/frp/pkg/nathole github.com/fatedier/frp/server/proxy'}
+          - {name: ragflow, sha: bb7b3c28888c21e1610678d3d7b8c2094265a644, pkgs: 'ragflow/internal/harness/core ragflow/internal/harness/graph/pregel ragflow/internal/common'}
+          - {name: syncthing, sha: 1107b3cd11dbe267a8b80bbe1f89fb86a070b5c3, pkgs: 'github.com/syncthing/syncthing/lib/model github.com/syncthing/syncthing/lib/fs github.com/syncthing/syncthing/lib/protocol github.com/syncthing/syncthing/lib/config github.com/syncthing/syncthing/internal/db/sqlite'}
+          - {name: hugo, sha: 6a4c7d542d81fddc8a2f0204e170d47e91bd254c, pkgs: 'github.com/gohugoio/hugo/commands github.com/gohugoio/hugo/tpl/internal/go_templates/htmltemplate github.com/gohugoio/hugo/tpl/tplimpl github.com/gohugoio/hugo/tpl/internal/go_templates/texttemplate github.com/gohugoio/hugo/hugofs'}
+          - {name: gin, sha: 0f09c3a9b4626d9fe9979cf4d0521d6ae32ab646, pkgs: 'github.com/gin-gonic/gin github.com/gin-gonic/gin/binding github.com/gin-gonic/gin/render github.com/gin-gonic/gin/ginS github.com/gin-gonic/gin/internal/fs'}
+          - {name: fzf, sha: ed173e71e44b2a5fa6264ecf232a153dee6994d0, pkgs: 'github.com/junegunn/fzf/src github.com/junegunn/fzf/src/tui github.com/junegunn/fzf/src/algo github.com/junegunn/fzf/src/util'}
+          - {name: lazygit, sha: 10f045b8f93232a03e8522f924e65681b0b210d8, pkgs: 'github.com/jesseduffield/lazygit/pkg/gui/controllers github.com/jesseduffield/lazygit/pkg/gui/controllers/helpers github.com/jesseduffield/lazygit/pkg/commands/git_commands github.com/jesseduffield/lazygit/pkg/gocui github.com/jesseduffield/lazygit/pkg/gui'}
+          - {name: caddy, sha: 679806f92d49e5b494200f2e90a93f228203a418, pkgs: 'github.com/caddyserver/caddy/v2/modules/caddyhttp github.com/caddyserver/caddy/v2/modules/caddyhttp/reverseproxy github.com/caddyserver/caddy/v2/modules/caddytls github.com/caddyserver/caddy/v2/caddyconfig/httpcaddyfile github.com/caddyserver/caddy/v2'}
+    name: ${{ matrix.name }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - name: match
+        id: match
+        run: |
+          if [ -z "${{ inputs.repos }}" ] || echo "${{ matrix.name }}" | grep -Eq "${{ inputs.repos }}"; then echo "run=1" >>"$GITHUB_OUTPUT"; fi
+      - if: steps.match.outputs.run == '1'
+        uses: actions/checkout@v4
+        with:
+          path: bench
+      - if: steps.match.outputs.run == '1'
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - if: steps.match.outputs.run == '1'
+        name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/vxprof"
+          test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
+          { echo "nproc: $(nproc)"; go version; echo "tag: ${{ inputs.tag }}"; } | tee "$OUT/runner.txt"
+      - if: steps.match.outputs.run == '1'
+        name: corpus
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 1 "https://github.com/versatile-labs/${{ matrix.name }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
+          timeout 1500 go mod download || echo "go mod download failed" | tee -a "$OUT/runner.txt"
+          go test -count=1 ${{ matrix.pkgs }} >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests" | tee -a "$OUT/runner.txt"
+      - if: steps.match.outputs.run == '1'
+        name: measure
+        working-directory: ${{ runner.temp }}/corpus
+        env:
+          CORPUS: ${{ matrix.name }}
+          PKGS: ${{ matrix.pkgs }}
+          TOPPHASES: ${{ inputs.phases }}
+        run: |
+          export VX="$RUNNER_TEMP/bin/vxprof"
+          python3 -I "$GITHUB_WORKSPACE/bench/scripts/prof_top.py"
+      - if: steps.match.outputs.run == '1' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proftop-${{ matrix.name }}
+          path: out
+          retention-days: 30
