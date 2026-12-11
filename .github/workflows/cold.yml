@@ -75,8 +75,8 @@ jobs:
           }
           GR=arith,boundary,cond,incdec,invert-negatives
           GO=arith,cond,logic,boundary,invert-assignments,assign-compound,extreme,return-zero,switch-default-removal,case-swap,incdec,invert-negatives,const-replacement,early-return-removal,invert-loopctrl,defer-removal,if-true,if-false,call-removal,error-check-removal,goroutine-removal,panic-removal,nil-check-removal,loop-body-removal,loop-break-first,variable-replacement
-          side vxprove-gremlins 1 660 vxprove -mutate -operators $GR -cache "" -o "$OUT/vxprove-gremlins.json" $PKGS
-          side vxprove-gorgon 1 660 vxprove -mutate -operators $GO -cache "" -o "$OUT/vxprove-gorgon.json" $PKGS
+          side vxprove-gremlins 1 1020 vxprove -mutate -operators $GR -cache "" -o "$OUT/vxprove-gremlins.json" $PKGS
+          side vxprove-gorgon 1 1020 vxprove -mutate -operators $GO -cache "" -o "$OUT/vxprove-gorgon.json" $PKGS
           git checkout -q -- . && git clean -qfd
           side gremlins 1 960 timeout -s INT --kill-after=60 900 gremlins unleash --output "$OUT/gremlins.json" $PKGS
           git checkout -q -- . && git clean -qfd
