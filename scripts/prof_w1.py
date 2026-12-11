@@ -77,13 +77,46 @@ def prof_total_flat(path, col):
     flat = {}
     for vals, stack in samples:
         v = vals[idx]
-        if any("testing.runTests.func1" in locs.get(i, []) for i in stack):
-            continue
         total += v
         if stack:
             fn = locs.get(stack[0], ["?"])[0]
             flat[fn] = flat.get(fn, 0) + v
     return total, flat
+
+
+def frame_head(fn):
+    if "(" in fn:
+        return None
+    fn = fn[fn.rfind("/") + 1:]
+    i = fn.find(".")
+    if i < 0:
+        return None
+    fn = fn[i + 1:]
+    for k, ch in enumerate(fn):
+        if ch in ".-":
+            return fn[:k]
+    return fn
+
+
+def owner_sums(path, col, names):
+    types, samples, locs = raw_samples(path)
+    idx = next((i for i, t in enumerate(types) if t.startswith(col + "/")), None)
+    out = {}
+    if idx is None:
+        return out
+    for vals, stack in samples:
+        owner = None
+        for lid in reversed(stack):
+            for fn in reversed(locs.get(lid, [])):
+                h = frame_head(fn)
+                if h in names:
+                    owner = h
+                    break
+            if owner:
+                break
+        if owner:
+            out[owner] = out.get(owner, 0) + vals[idx]
+    return out
 
 
 def cosine(a, b, keys):
@@ -125,10 +158,10 @@ def phase_block():
     per = {}
     vxflat = {"block": {}, "mutex": {}}
     for t in (data.get("tests") or []) + (data.get("shared") or []):
-        p = per.setdefault(t["package"], {"block": 0, "mutex": 0, "block_shared": 0, "mutex_shared": 0})
-        shared = t["name"] == "(shared)"
-        p["block_shared" if shared else "block"] += t.get("block_ns", 0)
-        p["mutex_shared" if shared else "mutex"] += t.get("mutex_ns", 0)
+        p = per.setdefault(t["package"], {"block": 0, "mutex": 0, "block_shared": 0, "mutex_shared": 0, "block_idle": 0, "mutex_idle": 0})
+        bucket = {"(shared)": "_shared", "(background idle)": "_idle"}.get(t["name"], "")
+        p["block" + bucket] += t.get("block_ns", 0)
+        p["mutex" + bucket] += t.get("mutex_ns", 0)
         for key, fld in (("block", "top_block"), ("mutex", "top_mutex")):
             for s in t.get(fld) or []:
                 vxflat[key][s["name"]] = vxflat[key].get(s["name"], 0) + s["flat"]
@@ -147,7 +180,7 @@ def phase_block():
                 row["%s_%s" % (key, tag)] = tot
                 add(natflat[tag][key], flat)
         v = per.get(imp, {})
-        for k in ("block", "mutex", "block_shared", "mutex_shared"):
+        for k in ("block", "mutex", "block_shared", "mutex_shared", "block_idle", "mutex_idle"):
             row["vx_" + k] = v.get(k, 0)
         res["packages"].append(row)
     res["cos"] = {}
@@ -196,27 +229,21 @@ def phase_alloc():
     approx = [t for t in big if t.get("alloc_approx")]
     res["approx_excluded"] = len(approx)
     big = [t for t in big if not t.get("alloc_approx")][:20]
-    overhead = {}
+    byPkg = {}
+    for t in passed:
+        byPkg.setdefault(t["package"], set()).add(t["name"])
+    native = {}
     rows = []
     for t in big:
         imp = t["package"]
-        if imp not in overhead:
-            f = os.path.join(OUT, "ovh.mem")
+        if imp not in native:
+            f = os.path.join(OUT, "pkg.mem")
             if os.path.exists(f):
                 os.remove(f)
-            run(["go", "test", "-count=1", "-run", "^$", "-memprofile", f, "-memprofilerate", "1", imp], 900)
-            overhead[imp] = prof_total_flat(f, "alloc_space")[0] if os.path.exists(f) else 0
-        f = os.path.join(OUT, "t.mem")
-        if os.path.exists(f):
-            os.remove(f)
-        run(["go", "test", "-count=1", "-run", "^%s$" % t["name"], "-memprofile", f, "-memprofilerate", "1", imp], 900)
-        nat = prof_total_flat(f, "alloc_space")[0] if os.path.exists(f) else 0
-        f2 = os.path.join(OUT, "t2.mem")
-        if os.path.exists(f2):
-            os.remove(f2)
-        run(["go", "test", "-count=2", "-run", "^%s$" % t["name"], "-memprofile", f2, "-memprofilerate", "1", imp], 900)
-        nat2 = prof_total_flat(f2, "alloc_space")[0] if os.path.exists(f2) else 0
-        rows.append({"test": imp + "." + t["name"], "vx": t["alloc_bytes"], "native": nat, "overhead": overhead[imp], "native_net": max(nat - overhead[imp], 0), "native_steady": max(nat2 - nat, 0)})
+            run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", f, "-memprofilerate", "1", imp], 1500)
+            native[imp] = owner_sums(f, "alloc_space", byPkg[imp]) if os.path.exists(f) else {}
+        nat = native[imp].get(t["name"], 0)
+        rows.append({"test": imp + "." + t["name"], "vx": t["alloc_bytes"], "native_net": nat})
     res["agree"] = rows
     walls = {"alloc": [], "noalloc": [], "isolate": []}
     for _ in range(3):
