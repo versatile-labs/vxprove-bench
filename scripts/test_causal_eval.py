@@ -23,9 +23,14 @@ class T(unittest.TestCase):
     def test_speedup_and_prediction(self):
         s = c.function_speedup(1.0, 0.5)
         self.assertAlmostEqual(s, 0.5)
-        self.assertAlmostEqual(c.predict(10.0, s), 10.0)
-        self.assertEqual(c.predict(10.0, -0.2), 0.0)
-        self.assertIsNone(c.predict(None, 0.5))
+        self.assertAlmostEqual(c.predict_linear(10.0, s), 10.0)
+        self.assertEqual(c.predict_linear(10.0, -0.2), 0.0)
+        self.assertIsNone(c.predict_linear(None, 0.5))
+
+    def test_direct_speedup_is_clamped(self):
+        self.assertEqual(c.direct_speedup(0.3), 0.3)
+        self.assertEqual(c.direct_speedup(0.001), 0.02)
+        self.assertEqual(c.direct_speedup(0.99), 0.95)
 
     def test_judge(self):
         self.assertEqual(c.judge(10, 8), "pass")

@@ -81,10 +81,10 @@ jobs:
         run: |
           python3 - >>"$GITHUB_STEP_SUMMARY" <<'PY'
           import glob, json
-          print("| case | function | predicted % | real % | ratio | verdict |")
-          print("|---|---|---|---|---|---|")
+          print("| case | function | predicted % (direct) | predicted % (linear) | real % | ratio direct | ratio linear | verdict direct | verdict linear |")
+          print("|---|---|---|---|---|---|---|---|---|")
           for f in sorted(glob.glob("res/*/causal.result.json")):
               d = json.load(open(f))
               g = lambda k: "n/a" if d.get(k) is None else "%.2f" % d[k]
-              print("| %s | %s | %s | %s | %s | %s |" % (d.get("case"), d.get("function", ""), g("predicted_gain_pct"), g("real_gain_pct"), g("ratio"), d.get("verdict") or d.get("error") or d.get("shim_failed", "")[:40]))
+              print("| %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (d.get("case"), d.get("function", ""), g("predicted_gain_pct"), g("predicted_linear_pct"), g("real_gain_pct"), g("ratio"), g("ratio_linear"), d.get("verdict") or d.get("error") or d.get("shim_failed", "")[:40], d.get("verdict_linear", "")))
           PY

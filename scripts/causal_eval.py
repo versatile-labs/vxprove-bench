@@ -75,10 +75,14 @@ def function_speedup(pre, post):
     return 1.0 - post / pre
 
 
-def predict(gain_at_probe, s_f):
+def predict_linear(gain_at_probe, s_f):
     if gain_at_probe is None or s_f is None:
         return None
     return max(0.0, gain_at_probe * s_f / SPEEDUP)
+
+
+def direct_speedup(s_f):
+    return min(0.95, max(0.02, s_f))
 
 
 def judge(pred, real):
@@ -198,23 +202,33 @@ def evaluate(case, vx, work):
     res["profile"] = {"total_pre_s": t_pre, "func_pre_s": c_pre, "total_post_s": t_post, "func_post_s": c_post}
     s_f = function_speedup(c_pre, c_post)
     res["function_speedup"] = s_f
-    cout = os.path.join(root, "causal.json")
-    rc, _, err = sh([vx, "causal", "-C", wt, "-run", "^TestVxCausalShim$", "-only", case["only"], "-targets", "1", "-speedup", str(SPEEDUP), "-format", "json", "-o", cout, case["pkg"]], wt, {"VXN": str(n)}, 1500)
-    res["causal_rc"] = rc
-    gain = None
-    try:
-        for r in json.load(open(cout)).get("causal") or []:
-            for e in r.get("effects") or []:
-                if re.search(case["only"], e.get("func", "")):
-                    gain = e["predicted_gain_pct"]
-                    res["causal"] = e
-    except Exception as e:
-        res["causal_error"] = str(e)[:200] + err[-200:]
-    pred = predict(gain, s_f)
-    res["predicted_gain_pct"] = pred
+    def causal_gain(speedup, name):
+        cout = os.path.join(root, name)
+        rc, _, err = sh([vx, "causal", "-C", wt, "-run", "^TestVxCausalShim$", "-only", case["only"], "-targets", "1", "-speedup", "%.4f" % speedup, "-format", "json", "-o", cout, case["pkg"]], wt, {"VXN": str(n)}, 1500)
+        gain = None
+        try:
+            for r in json.load(open(cout)).get("causal") or []:
+                for e in r.get("effects") or []:
+                    if re.search(case["only"], e.get("func", "")):
+                        gain = e["predicted_gain_pct"]
+                        res.setdefault("causal_effects", {})[name] = e
+        except Exception as e:
+            res["causal_error_" + name] = str(e)[:200] + err[-200:]
+        return gain
+
+    direct = None
+    if s_f is not None and s_f > 0:
+        direct = causal_gain(direct_speedup(s_f), "causal.direct.json")
+    linear = predict_linear(causal_gain(SPEEDUP, "causal.half.json"), s_f)
+    if s_f is not None and s_f <= 0:
+        direct = 0.0
+    res["predicted_gain_pct"] = direct
+    res["predicted_linear_pct"] = linear
     res["real_gain_pct"] = real
-    res["ratio"] = (pred / real) if pred is not None and real else None
-    res["verdict"] = judge(pred, real)
+    res["ratio"] = (direct / real) if direct is not None and real else None
+    res["ratio_linear"] = (linear / real) if linear is not None and real else None
+    res["verdict"] = judge(direct, real)
+    res["verdict_linear"] = judge(linear, real)
     return res
 
 
