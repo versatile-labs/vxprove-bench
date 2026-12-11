@@ -119,6 +119,12 @@ def owner_sums(path, col, names):
     return out
 
 
+def all_sum(path, col):
+    types, samples, locs = raw_samples(path)
+    idx = next((i for i, t in enumerate(types) if t.startswith(col + "/")), None)
+    return 0 if idx is None else sum(v[idx] for v, _ in samples)
+
+
 def cosine(a, b, keys):
     xs = [a.get(k, 0) for k in keys]
     ys = [b.get(k, 0) for k in keys]
@@ -245,6 +251,20 @@ def phase_alloc():
         nat = native[imp].get(t["name"], 0)
         rows.append({"test": imp + "." + t["name"], "vx": t["alloc_bytes"], "native_net": nat})
     res["agree"] = rows
+    pk = []
+    for imp, names in byPkg.items():
+        f = os.path.join(OUT, "pkgt.mem")
+        if os.path.exists(f):
+            os.remove(f)
+        run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", f, "-memprofilerate", "1", imp], 1500)
+        if not os.path.exists(f):
+            continue
+        ovh = os.path.join(OUT, "pkgo.mem")
+        if os.path.exists(ovh):
+            os.remove(ovh)
+        run(["go", "test", "-count=1", "-run", "^$", "-memprofile", ovh, "-memprofilerate", "1", imp], 900)
+        pk.append({"package": imp, "vx_sum": sum(t["alloc_bytes"] for t in passed if t["package"] == imp), "native_total": all_sum(f, "alloc_space"), "native_owned": sum(owner_sums(f, "alloc_space", names).values()), "native_idle_run": all_sum(ovh, "alloc_space") if os.path.exists(ovh) else 0})
+    res["pkg_totals"] = pk
     walls = {"alloc": [], "noalloc": [], "isolate": []}
     for _ in range(3):
         walls["alloc"].append(run([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", os.devnull, "./..."], 1500)[1])
