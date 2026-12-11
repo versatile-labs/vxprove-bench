@@ -41,6 +41,8 @@ def canon(s):
         return 'skipped'
     if s in ('not_viable', 'compile_error', 'errored', 'invalid', 'flaky'):
         return 'not_viable'
+    if s in ('nondeterministic', 'non_deterministic'):
+        return 'nondeterministic'
     return 'other'
 
 
@@ -274,7 +276,7 @@ def parse_mutesting():
 
 def totals_of(muts):
     c = Counter(m['status'] for m in muts)
-    return {'n': len(muts), 'killed': c['killed'], 'survived': c['survived'], 'not_covered': c['not_covered'], 'timed_out': c['timed_out'], 'skipped': c['skipped'], 'not_viable': c['not_viable'], 'other': c['other']}
+    return {'n': len(muts), 'killed': c['killed'], 'survived': c['survived'], 'not_covered': c['not_covered'], 'timed_out': c['timed_out'], 'skipped': c['skipped'], 'not_viable': c['not_viable'], 'nondeterministic': c['nondeterministic'], 'other': c['other']}
 
 
 def fs(v, f='%.1f'):
@@ -317,6 +319,8 @@ def explain(key, peer_mut):
             return 'vxprove-killed', 'vxprove killed it%s (peer may have timed out or run weaker tests)' % (' by ' + ','.join(by) if by else '')
         if sts['not_covered']:
             return 'vxprove-not-covered', 'vxprove has the mutant but no covering test selected it (not covered)'
+        if sts['nondeterministic']:
+            return 'vxprove-nondeterministic', 'vxprove generated it, verdict nondeterministic (excluded from the score, not a generation gap)'
         if sts['timed_out']:
             return 'vxprove-timed-out', 'vxprove mutant timed out'
         return 'vxprove-other', 'vxprove mutant status ' + ','.join(sts)
