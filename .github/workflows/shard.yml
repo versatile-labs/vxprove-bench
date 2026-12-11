@@ -81,6 +81,7 @@ jobs:
           N: ${{ inputs.shards }}
         run: |
           P=$(nproc)
+          export GOFLAGS=-count=1
           timed() { local s e; s=$(date +%s%N); "$@" >/dev/null 2>&1 || true; e=$(date +%s%N); echo $(( (e - s) / 1000000 )); }
           par() { xargs -d '\n' -P "$P" -n1 bash -c 'eval "$0"' <"$1"; }
           vxaudit select -record -o "$OUT/map.json" ./... 2>"$OUT/record.log"
@@ -107,7 +108,7 @@ jobs:
                 walls="$walls${walls:+,}$w"
               done
               exact=false
-              if [ "$(sort "$OUT/union-$mode.list" | uniq | wc -l)" = "$(wc -l <"$OUT/union-$mode.list")" ] && cmp -s <(sort "$OUT/union-$mode.list") <(sort "$OUT/full.list"); then exact=true; fi
+              if cmp -s <(sort "$OUT/union-$mode.list") <(sort "$OUT/full.list"); then exact=true; fi
               echo "$sep\"$mode\":{\"walls_ms\":[$walls],\"union_exact\":$exact}"
               sep=","
             done
