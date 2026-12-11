@@ -1,0 +1,88 @@
+name: scale-gt
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the vxaudit binary
+        required: true
+      cases:
+        description: Regex over the case names (empty = all)
+        default: ''
+      seed:
+        description: Seed probes from the package tests
+        default: 'true'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      any: ${{ steps.plan.outputs.any }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          FILTER: ${{ inputs.cases }}
+        run: |
+          if [ -n "$FILTER" ]; then grep -E "^($FILTER)\s" gt/cases.tsv >sel.tsv || true; else cp gt/cases.tsv sel.tsv; fi
+          matrix=$(jq -Rn '[inputs | select(length>0) | split("\t") | {name: .[0], repo: .[1], post: .[2], pre: .[3], dirs: .[4]}]' <sel.tsv | jq -c '{include: .}')
+          echo "matrix=$matrix" >>"$GITHUB_OUTPUT"
+          echo "any=$([ -s sel.tsv ] && echo 1 || echo 0)" >>"$GITHUB_OUTPUT"
+  gt:
+    needs: plan
+    if: needs.plan.outputs.any == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    name: gt ${{ matrix.name }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/vxaudit"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - name: corpus
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 1 "https://github.com/${{ matrix.repo }}" "${{ matrix.pre }}"
+          git fetch -q --depth 1 "https://github.com/${{ matrix.repo }}" "${{ matrix.post }}"
+      - name: probe both sides
+        working-directory: ${{ runner.temp }}/corpus
+        run: |
+          for side in pre post; do
+            sha=$([ $side = pre ] && echo "${{ matrix.pre }}" || echo "${{ matrix.post }}")
+            git checkout -q -f "$sha" && git clean -qfdx
+            : >"$OUT/$side.pkgs"
+            IFS=, read -ra dirs <<<"${{ matrix.dirs }}"
+            for d in "${dirs[@]}"; do
+              root="$d"; while [ "$root" != . ] && [ ! -f "$root/go.mod" ]; do root=$(dirname "$root"); done
+              [ -f "$root/go.mod" ] || continue
+              rel=$([ "$root" = . ] && echo "./$d/..." || echo "./${d#"$root"/}/...")
+              (cd "$root" && go mod download >/dev/null 2>&1 || true
+               timeout 1500 vxaudit -scale -scale-seed="${{ inputs.seed }}" -perf=false -format json -o "$OUT/$side-$(echo "$d" | tr / _).json" "$rel" >/dev/null 2>"$OUT/$side-$(echo "$d" | tr / _).err" || echo "vxaudit failed for $d" >>"$OUT/$side.pkgs")
+            done
+            for f in "$OUT"/$side-*.json; do [ -f "$f" ] && jq -r '.findings[]|select(.rule|test("^VXA21"))|"\(.rule) \(.file):\(.line) \(.evidence)"' "$f"; done >"$OUT/$side.findings" 2>/dev/null || true
+            grep -h 'vxaudit: scale:' "$OUT"/$side-*.err >"$OUT/$side.stats" 2>/dev/null || true
+            echo "${{ matrix.name }} $side findings=$(wc -l <"$OUT/$side.findings") stats: $(tr '\n' ' ' <"$OUT/$side.stats")" | tee -a "$GITHUB_STEP_SUMMARY"
+            cat "$OUT/$side.findings" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt-${{ matrix.name }}
+          path: out
