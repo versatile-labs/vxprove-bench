@@ -150,7 +150,7 @@ def load(path):
 
 def vx_tests(extra, name, timeout=1500):
     path = os.path.join(OUT, name + ".json")
-    rc, wall, _, err = run([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", path] + extra + ["./..."], timeout)
+    rc, wall, _, err = run([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", path] + os.environ.get("VXEXTRA", "").split() + extra + ["./..."], timeout)
     return rc, wall, load(path), err[-400:]
 
 
@@ -444,6 +444,36 @@ def owner_pairs(path, names):
     return out
 
 
+def phase_stable():
+    import collections
+    res = {"corpus": NAME, "runs": 5, "walls": []}
+    runs = []
+    for i in range(5):
+        rc, wall, data, err = vx_tests(["-top", "1", "-alloc", "-alloc-stable"], "stable.vx%d" % i)
+        res["walls"].append(wall)
+        if data is None:
+            res["vx_err"] = err
+            return res
+        runs.append({(t["package"], t["name"]): t for t in data.get("tests") or []})
+    names = sorted(set.intersection(*[set(r) for r in runs]))
+    has = [n for n in names if all("alloc_stable_bytes" in r[n] for r in runs)]
+    key = lambda r, n: (r[n]["alloc_stable_bytes"], r[n].get("alloc_stable_objects"))
+    same = [n for n in has if len({key(r, n) for r in runs}) == 1]
+    silent, causes, flagged = set(), collections.Counter(), []
+    for n in has:
+        if n in same:
+            continue
+        mode = collections.Counter(key(r, n) for r in runs).most_common(1)[0][0]
+        for r in runs:
+            if key(r, n) != mode and not r[n].get("alloc_stable_varies"):
+                silent.add(n)
+            if r[n].get("alloc_stable_varies"):
+                causes[r[n].get("alloc_stable_varies_by", "")[:90]] += 1
+        flagged.append({"test": n[0] + "." + n[1], "values": [list(key(r, n)) for r in runs], "flags": [bool(r[n].get("alloc_stable_varies")) for r in runs]})
+    res.update({"tests": len(names), "with_stable": len(has), "identical": len(same), "differing": len(has) - len(same), "silent": sorted(a + "." + b for a, b in silent), "causes": dict(causes), "differing_list": flagged, "passed": sum(1 for n in names if all(r[n]["passed"] for r in runs))})
+    return res
+
+
 def phase_exact():
     res = {"corpus": NAME, "misses": [], "varying": [], "total": 0, "stable": 0, "native_exact": 0, "native_varies": 0, "native_equal": 0, "varies_inside": 0, "agree": 0}
     vruns = []
@@ -503,12 +533,16 @@ def timed(cmd, n=3):
 
 
 def tm(cmd, env=None):
-    rc, w, _, err = run(["/usr/bin/time", "-f", "VXT %e %U %S %M"] + cmd, 3000, env)
-    for l in reversed(err.splitlines()):
-        if l.startswith("VXT "):
-            f = l.split()
-            return {"wall": float(f[1]), "cpu": float(f[2]) + float(f[3]), "rss_kb": int(f[4]), "rc": rc}
-    return {"wall": w, "cpu": 0.0, "rss_kb": 0, "rc": rc}
+    import tempfile
+    e = dict(os.environ)
+    if env:
+        e.update(env)
+    with tempfile.TemporaryFile() as errf:
+        t = time.perf_counter()
+        p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=errf, env=e)
+        _, st, ru = os.wait4(p.pid, 0)
+        w = time.perf_counter() - t
+    return {"wall": w, "cpu": ru.ru_utime + ru.ru_stime, "rss_kb": int(ru.ru_maxrss), "rc": os.waitstatus_to_exitcode(st)}
 
 
 def tm_native(pk, flags, env=None, novet=False):
@@ -528,6 +562,28 @@ def tm_native_par(pk, flags, env=None, novet=False):
     with cf.ThreadPoolExecutor(n) as ex:
         rs = list(ex.map(lambda imp: tm(["go", "test"] + (["-vet=off"] if novet else []) + ["-count=1", "-run", "^Test"] + flags + [imp], env), pk))
     return {"wall": time.perf_counter() - t, "cpu": sum(r["cpu"] for r in rs), "rss_kb": max([r["rss_kb"] for r in rs] or [0])}
+
+
+def phase_wallq():
+    res = {"corpus": NAME, "reps": 5, "rows": []}
+    pk = [imp for imp, _ in pkgs()]
+    base = [VX, "tests", "-runs", "1", "-format", "json", "-o", os.devnull, "-j", "1"]
+    run(base + ["-no-alloc", "./..."], 3000)
+    def nat(flags, vet):
+        return tm_native(pk, flags, None, novet=not vet)
+    modes = {
+        "A": (["-blockprofile", os.path.join(OUT, "q.b"), "-mutexprofile", os.path.join(OUT, "q.m")], ["-no-alloc", "-block", "-mutex"]),
+        "C0": (["-cpuprofile", os.path.join(OUT, "q.cpu")], []),
+        "B": (["-memprofile", os.path.join(OUT, "q.mem"), "-memprofilerate", "1"], ["-alloc"]),
+    }
+    for rep in range(5):
+        row = {}
+        for m, (nf, vf) in modes.items():
+            row["native_vet_" + m] = nat(nf, True)
+            row["native_novet_" + m] = nat(nf, False)
+            row["vx_" + m] = tm(base + vf + ["./..."])
+        res["rows"].append(row)
+    return res
 
 
 def phase_wall():
@@ -691,7 +747,7 @@ def phase_pgo():
     return res
 
 
-for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench), ("exact", phase_exact), ("wall", phase_wall), ("benchwall", phase_benchwall), ("paired", phase_paired), ("trace", phase_trace), ("pgo", phase_pgo)):
+for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench), ("exact", phase_exact), ("stable", phase_stable), ("wall", phase_wall), ("wallq", phase_wallq), ("benchwall", phase_benchwall), ("paired", phase_paired), ("trace", phase_trace), ("pgo", phase_pgo)):
     if ph in PHASES:
         try:
             r = fn()
