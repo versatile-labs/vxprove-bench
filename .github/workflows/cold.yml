@@ -2,94 +2,107 @@ name: cold
 on:
   workflow_dispatch:
     inputs:
-      variants:
-        description: 'Variants as label,tag,flags separated by |; the first is the baseline'
+      repo:
+        description: Name of a versatile-labs repository (default branch HEAD)
         required: true
-      corpora:
-        description: Regex over the corpus names (empty = all)
-        default: ''
-      runs:
-        description: Measured runs per variant, interleaved
+      tag:
+        description: Release tag holding the vxaudit binary
+        required: true
+      bin:
+        description: Release asset name
+        default: vxaudit
+      max_pkgs:
+        description: Packages mutated per repository (largest non-test line count, with passing tests)
         default: '5'
 permissions:
   contents: read
+  actions: read
 jobs:
-  cold:
+  parity:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {name: uuid, group: core, size: small, repo: google/uuid, sha: 2d3c2a9cc518326daf99a383f07c4d3c44317e4d}
-          - {name: cobra, group: core, size: medium, repo: spf13/cobra, sha: adbc8813901bba65827259daa8e22ff94ec1f30e}
-          - {name: zap, group: core, size: large, repo: uber-go/zap, sha: 4892335e05f14bce8a98a69a577fcf3844a42623}
-          - {name: gin, group: large, size: large, repo: gin-gonic/gin, sha: 73726dc606796a025971fe451f0aa6f1b9b847f6}
-          - {name: chi, group: large, size: medium, repo: go-chi/chi, sha: 3a33ba578e0dd93444e0ff386cc26e665d92e31e}
-          - {name: echo, group: large, size: large, repo: labstack/echo, sha: 59aacddc4a13904b8a80a76f1ec838c495b5feca}
-          - {name: viper, group: large, size: large, repo: spf13/viper, sha: 394040caccbdf5821fa6839386a35f0fb1b1ee9e}
-          - {name: golang-lru, group: large, size: medium, repo: hashicorp/golang-lru, sha: d8515860cebc7b25ff2d29fada3f10a43611c28b}
-          - {name: prometheus-common, group: large, size: medium, repo: prometheus/common, sha: 261004127306ec7d79df97ee04ab87e894502d4b}
-          - {name: logrus, group: large, size: medium, repo: sirupsen/logrus, sha: 6d6a132bc03324d4ceb78e1b927f995d014cda20}
-          - {name: testify, group: large, size: medium, repo: stretchr/testify, sha: 959dbdacf1533e155162811ea90c90117a420463}
-          - {name: mux, group: large, size: medium, repo: gorilla/mux, sha: b4617d0b9670ad14039b2739167fd35a60f557c5}
-          - {name: validator, group: large, size: large, repo: go-playground/validator, sha: 19397f2388e436535f8705c7f8eae3521d9b4e6e}
-    name: ${{ matrix.name }}
+    timeout-minutes: 90
+    name: parity ${{ inputs.repo }}
     env:
       GOWORK: 'off'
       GOTOOLCHAIN: auto
       OUT: ${{ github.workspace }}/out
+      BENCH_REPO: versatile-labs/${{ inputs.repo }}
     steps:
-      - name: match
-        id: match
-        run: |
-          if [ -z "${{ inputs.corpora }}" ] || echo "${{ matrix.name }}" | grep -Eq "${{ inputs.corpora }}"; then echo "run=1" >>"$GITHUB_OUTPUT"; fi
-      - if: steps.match.outputs.run == '1'
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@v4
+        with:
+          path: bench
+      - uses: actions/setup-go@v5
         with:
           go-version: '1.27.3'
           cache: false
-      - if: steps.match.outputs.run == '1'
-        name: tools
+      - name: tools
         env:
           GH_TOKEN: ${{ github.token }}
-          VARIANTS: ${{ inputs.variants }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          echo "$VARIANTS" | tr '|' '\n' | while IFS=, read -r label tag flags; do
-            mkdir -p "$RUNNER_TEMP/bin/$label"
-            gh release download "$tag" -R "$GITHUB_REPOSITORY" -p vxprove -D "$RUNNER_TEMP/bin/$label"
-            chmod +x "$RUNNER_TEMP/bin/$label/vxprove"
-          done
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p "${{ inputs.bin }}" -D "$RUNNER_TEMP/bin"
+          [ "${{ inputs.bin }}" = vxprove ] || mv "$RUNNER_TEMP/bin/${{ inputs.bin }}" "$RUNNER_TEMP/bin/vxprove"
+          chmod +x "$RUNNER_TEMP/bin/vxprove"
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/aclfe/gorgon/cmd/gorgon@a31d40605c1c63a6beb48a41fc2f15e6969ce41e || echo "gorgon does not build" | tee -a "$OUT/runner.txt"
           test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
-          { echo "nproc: $(nproc) pinned: $(taskset -c 0,1 nproc)"; lscpu | grep -E 'Model name' || true; go version; } | tee "$OUT/runner.txt"
-      - if: steps.match.outputs.run == '1'
-        name: corpus
-        run: |
-          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
-          git fetch -q --depth 1 "https://github.com/${{ matrix.repo }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
-          go mod download
-          go test -count=1 ./... >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests" | tee -a "$OUT/runner.txt"
-      - if: steps.match.outputs.run == '1'
-        name: measure
-        working-directory: ${{ runner.temp }}/corpus
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          { echo "nproc: $(nproc)"; echo "$(go version)"; } | tee -a "$OUT/runner.txt"
+      - name: corpus and sample
         env:
-          VARIANTS: ${{ inputs.variants }}
+          MAX_PKGS: ${{ inputs.max_pkgs }}
         run: |
-          ( while sleep 45; do date -u; ps -eo pid,ppid,etime,%cpu,rss,args --sort=-etime | grep -v " ps -eo" | head -14; done >>"$OUT/ps.log" 2>&1 ) &
-          for run in $(seq 1 "${{ inputs.runs }}"); do
-            echo "$VARIANTS" | tr '|' '\n' | while IFS=, read -r label tag flags; do
-              git checkout -q -- . && git clean -qfd
-              rc=0
-              prof=""; [ "$run" = 1 ] && prof="-cpuprofile $OUT/$label.$run.pprof"
-              # shellcheck disable=SC2086
-              /usr/bin/time -v -o "$OUT/$label.$run.time" timeout 3000 taskset -c 0,1 "$RUNNER_TEMP/bin/$label/vxprove" -mutate -operators all -cache "" -trace-phases $prof $flags -o "$OUT/$label.$run.json" ./... >"$OUT/$label.$run.log" 2>&1 </dev/null || rc=$?
-              echo "$rc" >"$OUT/$label.$run.rc"
-            done
+          set -o pipefail
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 1 "https://github.com/$BENCH_REPO" HEAD && git checkout -q FETCH_HEAD
+          git rev-parse HEAD >"$OUT/sha.txt"
+          timeout 1200 go mod download 2>"$OUT/modload.log" || echo "go mod download failed or timed out" | tee -a "$OUT/runner.txt"
+          python3 -I "$GITHUB_WORKSPACE/bench/scripts/sample_pkgs.py" 2>&1 | tee "$OUT/sample.log"
+          if [ ! -s pkgs.txt ]; then echo "no package with passing tests: skipped" | tee "$OUT/skipped.txt"; fi
+      - name: measure
+        working-directory: ${{ runner.temp }}/corpus
+        run: |
+          [ -s pkgs.txt ] || exit 0
+          PKGS=$(tr '\n' ' ' <pkgs.txt)
+          side() {
+            name=$1; run=$2; cap=$3; shift 3
+            git checkout -q -- . && git clean -qfd
+            rc=0
+            /usr/bin/time -v -o "$OUT/$name.$run.time" timeout -k 30 "$cap" "$@" >"$OUT/$name.$run.log" 2>&1 || rc=$?
+            echo "$rc" >"$OUT/$name.$run.rc"
+          }
+          GR=arith,boundary,cond,incdec,invert-negatives
+          GO=arith,cond,logic,boundary,invert-assignments,assign-compound,extreme,return-zero,switch-default-removal,case-swap,incdec,invert-negatives,const-replacement,early-return-removal,invert-loopctrl,defer-removal,if-true,if-false,call-removal,error-check-removal,goroutine-removal,panic-removal,nil-check-removal,loop-body-removal,loop-break-first,variable-replacement
+          side vxprove-gremlins 1 660 vxprove -mutate -operators $GR -cache "" -o "$OUT/vxprove-gremlins.json" $PKGS
+          side vxprove-gorgon 1 660 vxprove -mutate -operators $GO -cache "" -o "$OUT/vxprove-gorgon.json" $PKGS
+          git checkout -q -- . && git clean -qfd
+          side gremlins 1 960 timeout -s INT --kill-after=60 900 gremlins unleash --output "$OUT/gremlins.json" $PKGS
+          git checkout -q -- . && git clean -qfd
+          start=$(date +%s); : >"$OUT/gorgon.1.log"; rc=0
+          for p in $PKGS; do
+            left=$((900 - ($(date +%s) - start)))
+            [ "$left" -gt 30 ] || { echo "gorgon budget exhausted before $p" >>"$OUT/gorgon.1.log"; rc=124; break; }
+            git checkout -q -- . && git clean -qfd
+            /usr/bin/time -v -o "$OUT/gorgon.part.time" timeout -k 30 "$left" gorgon -show-killed -show-survived -pkg "$p" >>"$OUT/gorgon.1.log" 2>&1 || rc=$?
           done
-      - if: steps.match.outputs.run == '1' && always()
+          echo $(( $(date +%s) - start )) >"$OUT/gorgon.wall"
+          echo "$rc" >"$OUT/gorgon.1.rc"
+          { echo "Elapsed (wall clock) time (h:mm:ss or m:ss): 0:$(cat "$OUT/gorgon.wall")"; grep -E "User time|System time|Maximum resident" "$OUT/gorgon.part.time" 2>/dev/null; } >"$OUT/gorgon.1.time"
+          git checkout -q -- . && git clean -qfd
+      - name: compare
+        if: always()
+        working-directory: ${{ runner.temp }}/corpus
+        run: |
+          go run "$GITHUB_WORKSPACE/bench/scripts/funclits.go" "$PWD" >"$OUT/funclits.json" 2>/dev/null || echo '{}' >"$OUT/funclits.json"
+          python3 -I "$GITHUB_WORKSPACE/bench/scripts/compare.py" || true
+          mkdir -p "$OUT/pack"
+          cp "$OUT"/parity.json "$OUT"/sample.json "$OUT"/sample.log "$OUT"/sha.txt "$OUT"/runner.txt "$OUT"/skipped.txt "$OUT"/*.time "$OUT"/*.rc "$OUT"/gremlins.json "$OUT"/vxprove-gremlins.json "$OUT"/vxprove-gorgon.json "$OUT/pack/" 2>/dev/null || true
+          for f in "$OUT"/*.log; do tail -n 40 "$f" >"$OUT/pack/$(basename "$f").tail"; done 2>/dev/null || true
+          cp "$OUT/gorgon.1.log" "$OUT/pack/" 2>/dev/null || true
+          gzip -f "$OUT"/pack/*.json 2>/dev/null || true
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: cold-${{ matrix.name }}
-          path: out
+          name: parity-${{ inputs.repo }}
+          path: out/pack
           retention-days: 30
