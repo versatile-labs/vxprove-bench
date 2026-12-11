@@ -419,7 +419,97 @@ def bench_detect(d2):
     return out
 
 
-for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench)):
+def owner_pairs(path, names):
+    types, samples, locs = raw_samples(path)
+    ib = next((i for i, t in enumerate(types) if t.startswith("alloc_space/")), None)
+    io = next((i for i, t in enumerate(types) if t.startswith("alloc_objects/")), None)
+    out = {}
+    if ib is None or io is None:
+        return out
+    for vals, stack in samples:
+        owner = None
+        for lid in reversed(stack):
+            for fn in reversed(locs.get(lid, [])):
+                h = frame_head(fn)
+                if h in names:
+                    owner = h
+                    break
+            if owner:
+                break
+        if owner:
+            b, o = out.get(owner, (0, 0))
+            out[owner] = (b + vals[ib], o + vals[io])
+    return out
+
+
+def phase_exact():
+    res = {"corpus": NAME, "packages": [], "misses": [], "total": 0, "exact": 0, "within": 0}
+    rc, wall, data, err = vx_tests(["-top", "1"], "exact.vx")
+    res["vx_rc"], res["vx_err"] = rc, err
+    if data is None:
+        return res
+    byPkg = {}
+    for t in data.get("tests") or []:
+        if t["passed"]:
+            byPkg.setdefault(t["package"], {})[t["name"]] = t
+    for imp, tests in byPkg.items():
+        runs = []
+        for i in range(3):
+            f = os.path.join(OUT, "exact.mem")
+            if os.path.exists(f):
+                os.remove(f)
+            run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", f, "-memprofilerate", "1", imp], 1500)
+            runs.append(owner_pairs(f, set(tests)) if os.path.exists(f) else {})
+        for name, t in tests.items():
+            res["total"] += 1
+            nat = [r.get(name, (0, 0)) for r in runs]
+            vb, vo = t.get("alloc_bytes", 0), t.get("alloc_objects", 0)
+            det = all(n == nat[0] for n in nat)
+            if det:
+                ok = (vb, vo) == nat[0]
+                kind = "exact"
+            else:
+                ok = min(n[0] for n in nat) <= vb <= max(n[0] for n in nat) and min(n[1] for n in nat) <= vo <= max(n[1] for n in nat)
+                kind = "within"
+            if ok:
+                res["exact" if det else "within"] += 1
+            else:
+                res["misses"].append({"test": imp + "." + name, "kind": kind, "vx": [vb, vo], "native": nat, "approx": bool(t.get("alloc_approx"))})
+    return res
+
+
+def timed(cmd, n=3):
+    ws = []
+    for _ in range(n):
+        ws.append(run(cmd, 3000)[1])
+    return ws
+
+
+def phase_wall():
+    res = {"corpus": NAME}
+    pk = [imp for imp, _ in pkgs()]
+    run([VX, "tests", "-j", "1", "-runs", "1", "-block", "-mutex", "-format", "json", "-o", os.devnull, "./..."], 3000)
+    nat = {"A": [], "B": []}
+    for _ in range(3):
+        t = 0.0
+        for imp in pk:
+            t += run(["go", "test", "-count=1", "-run", "^Test", "-blockprofile", os.path.join(OUT, "w.b"), "-mutexprofile", os.path.join(OUT, "w.m"), imp], 1500)[1]
+        nat["A"].append(t)
+        t = 0.0
+        for imp in pk:
+            t += run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", os.path.join(OUT, "w.mem"), "-memprofilerate", "1", imp], 1500)[1]
+        nat["B"].append(t)
+    res["native"] = nat
+    base = [VX, "tests", "-runs", "1", "-format", "json", "-o", os.devnull]
+    res["vx_A_j1"] = timed(base + ["-j", "1", "-no-alloc", "-block", "-mutex", "./..."])
+    res["vx_A_jN"] = timed(base + ["-no-alloc", "-block", "-mutex", "./..."])
+    res["vx_B_j1"] = timed(base + ["-j", "1", "./..."])
+    res["vx_B_jN"] = timed(base + ["./..."])
+    res["packages"] = len(pk)
+    return res
+
+
+for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench), ("exact", phase_exact), ("wall", phase_wall)):
     if ph in PHASES:
         try:
             r = fn()
