@@ -164,8 +164,8 @@ def phase_block():
     per = {}
     vxflat = {"block": {}, "mutex": {}}
     for t in (data.get("tests") or []) + (data.get("shared") or []):
-        p = per.setdefault(t["package"], {"block": 0, "mutex": 0, "block_shared": 0, "mutex_shared": 0, "block_idle": 0, "mutex_idle": 0})
-        bucket = {"(shared)": "_shared", "(background idle)": "_idle"}.get(t["name"], "")
+        p = per.setdefault(t["package"], {"block": 0, "mutex": 0, "block_shared": 0, "mutex_shared": 0, "block_idle": 0, "mutex_idle": 0, "block_rt": 0, "mutex_rt": 0})
+        bucket = {"(shared)": "_shared", "(background idle)": "_idle", "(runtime)": "_rt"}.get(t["name"], "")
         p["block" + bucket] += t.get("block_ns", 0)
         p["mutex" + bucket] += t.get("mutex_ns", 0)
         for key, fld in (("block", "top_block"), ("mutex", "top_mutex")):
@@ -186,7 +186,7 @@ def phase_block():
                 row["%s_%s" % (key, tag)] = tot
                 add(natflat[tag][key], flat)
         v = per.get(imp, {})
-        for k in ("block", "mutex", "block_shared", "mutex_shared", "block_idle", "mutex_idle"):
+        for k in ("block", "mutex", "block_shared", "mutex_shared", "block_idle", "mutex_idle", "block_rt", "mutex_rt"):
             row["vx_" + k] = v.get(k, 0)
         res["packages"].append(row)
     res["cos"] = {}
