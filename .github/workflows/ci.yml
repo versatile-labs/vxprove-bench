@@ -64,7 +64,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
           gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/bin"
-          chmod +x "$RUNNER_TEMP/bin/vxaudit"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxlint -D "$RUNNER_TEMP/bin" || echo "no vxlint asset, vet falls back to go vet"
+          chmod +x "$RUNNER_TEMP/bin/"*
           echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
           { echo "nproc: $(nproc)"; go version; } | tee -a "$OUT/runner.txt"
       - name: corpus
