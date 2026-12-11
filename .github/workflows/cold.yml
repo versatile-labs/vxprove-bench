@@ -65,6 +65,7 @@ jobs:
         working-directory: ${{ runner.temp }}/corpus
         run: |
           [ -s pkgs.txt ] || exit 0
+          trap '' TERM HUP
           PKGS=$(tr '\n' ' ' <pkgs.txt)
           side() {
             name=$1; run=$2; cap=$3; shift 3
