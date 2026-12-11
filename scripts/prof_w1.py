@@ -628,7 +628,32 @@ def phase_benchwall():
     return res
 
 
-for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench), ("exact", phase_exact), ("wall", phase_wall), ("benchwall", phase_benchwall), ("paired", phase_paired)):
+def phase_trace():
+    res = {"corpus": NAME}
+    pk = [imp for imp, _ in pkgs()]
+    out = os.path.join(OUT, "trace")
+    os.makedirs(out, exist_ok=True)
+    run([VX, "trace", "-o", out, "-format", "json", "./..."], 3000)
+    nat, vx = [], []
+    for i in range(3):
+        t = 0.0
+        for imp in pk:
+            t += run(["go", "test", "-count=1", "-run", "^Test", "-trace", os.path.join(OUT, "n.trace"), imp], 1500)[1]
+        nat.append(t)
+        rc, w, o, e = run([VX, "trace", "-o", out, "-format", "json", "./..."], 3000)
+        vx.append(w)
+        if i == 0:
+            try:
+                d = json.loads(o)
+                res["windows"] = sum(len(p["tests"]) for p in d["packages"])
+                res["missing"] = [m for p in d["packages"] for m in p.get("missing") or []]
+            except Exception as ex:
+                res["parse_error"] = repr(ex)
+    res["native"], res["vx"] = nat, vx
+    return res
+
+
+for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench), ("exact", phase_exact), ("wall", phase_wall), ("benchwall", phase_benchwall), ("paired", phase_paired), ("trace", phase_trace)):
     if ph in PHASES:
         try:
             r = fn()
