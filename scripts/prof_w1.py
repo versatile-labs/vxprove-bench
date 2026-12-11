@@ -511,22 +511,22 @@ def tm(cmd, env=None):
     return {"wall": w, "cpu": 0.0, "rss_kb": 0, "rc": rc}
 
 
-def tm_native(pk, flags, env=None):
+def tm_native(pk, flags, env=None, novet=False):
     tot = {"wall": 0.0, "cpu": 0.0, "rss_kb": 0}
     for imp in pk:
-        r = tm(["go", "test", "-count=1", "-run", "^Test"] + flags + [imp], env)
+        r = tm(["go", "test"] + (["-vet=off"] if novet else []) + ["-count=1", "-run", "^Test"] + flags + [imp], env)
         tot["wall"] += r["wall"]
         tot["cpu"] += r["cpu"]
         tot["rss_kb"] = max(tot["rss_kb"], r["rss_kb"])
     return tot
 
 
-def tm_native_par(pk, flags, env=None):
+def tm_native_par(pk, flags, env=None, novet=False):
     import concurrent.futures as cf
     t = time.perf_counter()
     n = os.cpu_count() or 2
     with cf.ThreadPoolExecutor(n) as ex:
-        rs = list(ex.map(lambda imp: tm(["go", "test", "-count=1", "-run", "^Test"] + flags + [imp], env), pk))
+        rs = list(ex.map(lambda imp: tm(["go", "test"] + (["-vet=off"] if novet else []) + ["-count=1", "-run", "^Test"] + flags + [imp], env), pk))
     return {"wall": time.perf_counter() - t, "cpu": sum(r["cpu"] for r in rs), "rss_kb": max([r["rss_kb"] for r in rs] or [0])}
 
 
@@ -534,16 +534,18 @@ def phase_wall():
     res = {"corpus": NAME}
     pk = [imp for imp, _ in pkgs()]
     run([VX, "tests", "-j", "1", "-runs", "1", "-block", "-mutex", "-format", "json", "-o", os.devnull, "./..."], 3000)
-    nat = {"A": [], "B": []}
+    nat = {"A": [], "B": [], "A_novet": [], "B_novet": []}
     for _ in range(3):
-        t = 0.0
-        for imp in pk:
-            t += run(["go", "test", "-count=1", "-run", "^Test", "-blockprofile", os.path.join(OUT, "w.b"), "-mutexprofile", os.path.join(OUT, "w.m"), imp], 1500)[1]
-        nat["A"].append(t)
-        t = 0.0
-        for imp in pk:
-            t += run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", os.path.join(OUT, "w.mem"), "-memprofilerate", "1", imp], 1500)[1]
-        nat["B"].append(t)
+        for nv, sfx in ((False, ""), (True, "_novet")):
+            vf = ["-vet=off"] if nv else []
+            t = 0.0
+            for imp in pk:
+                t += run(["go", "test"] + vf + ["-count=1", "-run", "^Test", "-blockprofile", os.path.join(OUT, "w.b"), "-mutexprofile", os.path.join(OUT, "w.m"), imp], 1500)[1]
+            nat["A" + sfx].append(t)
+            t = 0.0
+            for imp in pk:
+                t += run(["go", "test"] + vf + ["-count=1", "-run", "^Test", "-memprofile", os.path.join(OUT, "w.mem"), "-memprofilerate", "1", imp], 1500)[1]
+            nat["B" + sfx].append(t)
     res["native"] = nat
     base = [VX, "tests", "-runs", "1", "-format", "json", "-o", os.devnull]
     res["vx_A_j1"] = timed(base + ["-j", "1", "-no-alloc", "-block", "-mutex", "./..."])
@@ -552,19 +554,24 @@ def phase_wall():
     res["vx_B_jN"] = timed(base + ["-alloc", "./..."])
     res["vx_C0_j1"] = timed(base + ["-j", "1", "./..."])
     res["vx_C0_jN"] = timed(base + ["./..."])
-    nc = {"serial": [], "par": []}
+    nc = {"serial": [], "par": [], "serial_novet": [], "par_novet": []}
     for _ in range(3):
-        t = 0.0
-        for imp in pk:
-            t += run(["go", "test", "-count=1", "-run", "^Test", "-cpuprofile", os.path.join(OUT, "w.cpu"), imp], 1500)[1]
-        nc["serial"].append(t)
-        nc["par"].append(tm_native_par(pk, ["-cpuprofile", os.path.join(OUT, "w.cpu")])["wall"])
+        for nv, sfx in ((False, ""), (True, "_novet")):
+            vf = ["-vet=off"] if nv else []
+            t = 0.0
+            for imp in pk:
+                t += run(["go", "test"] + vf + ["-count=1", "-run", "^Test", "-cpuprofile", os.path.join(OUT, "w.cpu"), imp], 1500)[1]
+            nc["serial" + sfx].append(t)
+            nc["par" + sfx].append(tm_native_par(pk, ["-cpuprofile", os.path.join(OUT, "w.cpu")], novet=nv)["wall"])
     res["native_C0"] = nc
     res["native_B_par"] = [tm_native_par(pk, ["-memprofile", os.path.join(OUT, "w.mem"), "-memprofilerate", "1"])["wall"] for _ in range(3)]
+    res["native_B_par_novet"] = [tm_native_par(pk, ["-memprofile", os.path.join(OUT, "w.mem"), "-memprofilerate", "1"], novet=True)["wall"] for _ in range(3)]
     res["packages"] = len(pk)
     mp = os.path.join(OUT, "r.")
     res["res_native_A"] = tm_native(pk, ["-blockprofile", mp + "b", "-mutexprofile", mp + "m"])
+    res["res_native_A_novet"] = tm_native(pk, ["-blockprofile", mp + "b", "-mutexprofile", mp + "m"], novet=True)
     res["res_native_B"] = tm_native(pk, ["-memprofile", mp + "mem", "-memprofilerate", "1"])
+    res["res_native_B_novet"] = tm_native(pk, ["-memprofile", mp + "mem", "-memprofilerate", "1"], novet=True)
     base = [VX, "tests", "-runs", "1", "-format", "json", "-o", os.devnull]
     res["res_vx_A_j1"] = tm(base + ["-j", "1", "-no-alloc", "-block", "-mutex", "./..."])
     res["res_vx_B_j1"] = tm(base + ["-j", "1", "-alloc", "./..."])
@@ -572,6 +579,8 @@ def phase_wall():
     res["res_vx_B_jN"] = tm(base + ["-alloc", "./..."])
     res["res_native_B_par"] = tm_native_par(pk, ["-memprofile", mp + "mem", "-memprofilerate", "1"])
     res["res_native_C0"] = tm_native(pk, ["-cpuprofile", mp + "cpu"])
+    res["res_native_C0_novet"] = tm_native(pk, ["-cpuprofile", mp + "cpu"], novet=True)
+    res["res_native_B_par_novet"] = tm_native_par(pk, ["-memprofile", mp + "mem", "-memprofilerate", "1"], novet=True)
     res["res_vx_C0_j1"] = tm(base + ["-j", "1", "./..."])
     res["res_vx_C0_jN"] = tm(base + ["./..."])
     cold = {}
