@@ -1,0 +1,122 @@
+name: shard
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the vxaudit binary
+        required: true
+      bin:
+        description: Release asset holding the binary
+        default: vxaudit
+      corpora:
+        description: Regex over the corpus names (empty = all)
+        default: ''
+      shards:
+        description: Machines the selection is split over
+        default: '4'
+      depth:
+        description: Commits of history fetched per repository
+        default: '400'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: uuid, group: core, size: small, repo: google/uuid, sha: 2d3c2a9cc518326daf99a383f07c4d3c44317e4d}
+          - {name: cobra, group: core, size: medium, repo: spf13/cobra, sha: adbc8813901bba65827259daa8e22ff94ec1f30e}
+          - {name: zap, group: core, size: large, repo: uber-go/zap, sha: 4892335e05f14bce8a98a69a577fcf3844a42623}
+          - {name: gin, group: large, size: large, repo: gin-gonic/gin, sha: 73726dc606796a025971fe451f0aa6f1b9b847f6}
+          - {name: chi, group: large, size: medium, repo: go-chi/chi, sha: 3a33ba578e0dd93444e0ff386cc26e665d92e31e}
+          - {name: echo, group: large, size: large, repo: labstack/echo, sha: 59aacddc4a13904b8a80a76f1ec838c495b5feca}
+          - {name: viper, group: large, size: large, repo: spf13/viper, sha: 394040caccbdf5821fa6839386a35f0fb1b1ee9e}
+          - {name: golang-lru, group: large, size: medium, repo: hashicorp/golang-lru, sha: d8515860cebc7b25ff2d29fada3f10a43611c28b}
+          - {name: prometheus-common, group: large, size: medium, repo: prometheus/common, sha: 261004127306ec7d79df97ee04ab87e894502d4b}
+          - {name: logrus, group: large, size: medium, repo: sirupsen/logrus, sha: 6d6a132bc03324d4ceb78e1b927f995d014cda20}
+          - {name: testify, group: large, size: medium, repo: stretchr/testify, sha: 959dbdacf1533e155162811ea90c90117a420463}
+          - {name: mux, group: large, size: medium, repo: gorilla/mux, sha: b4617d0b9670ad14039b2739167fd35a60f557c5}
+          - {name: validator, group: large, size: large, repo: go-playground/validator, sha: 19397f2388e436535f8705c7f8eae3521d9b4e6e}
+    name: shard ${{ matrix.name }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - name: match
+        id: match
+        run: |
+          if [ -z "${{ inputs.corpora }}" ] || echo "${{ matrix.name }}" | grep -Eq "${{ inputs.corpora }}"; then echo "run=1" >>"$GITHUB_OUTPUT"; fi
+      - if: steps.match.outputs.run == '1'
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - if: steps.match.outputs.run == '1'
+        name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p "${{ inputs.bin }}" -D "$RUNNER_TEMP/bin"
+          [ "${{ inputs.bin }}" = vxaudit ] || mv "$RUNNER_TEMP/bin/${{ inputs.bin }}" "$RUNNER_TEMP/bin/vxaudit"
+          chmod +x "$RUNNER_TEMP/bin/vxaudit"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          { echo "nproc: $(nproc)"; go version; } | tee -a "$OUT/runner.txt"
+      - if: steps.match.outputs.run == '1'
+        name: corpus
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth "${{ inputs.depth }}" "https://github.com/${{ matrix.repo }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
+          go mod download
+          go test -count=1 ./... >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests; failing tests are compared between parent and commit" | tee -a "$OUT/runner.txt"
+      - if: steps.match.outputs.run == '1'
+        name: shard
+        working-directory: ${{ runner.temp }}/corpus
+        env:
+          N: ${{ inputs.shards }}
+        run: |
+          P=$(nproc)
+          timed() { local s e; s=$(date +%s%N); "$@" >/dev/null 2>&1 || true; e=$(date +%s%N); echo $(( (e - s) / 1000000 )); }
+          par() { xargs -d '\n' -P "$P" -n1 bash -c 'eval "$0"' <"$1"; }
+          vxaudit select -record -o "$OUT/map.json" ./... 2>"$OUT/record.log"
+          go test -count=1 ./... >/dev/null 2>&1 || true
+          FULL=$(timed go test -count=1 ./...)
+          go test -count=1 -json ./... >"$OUT/full.json" 2>/dev/null || true
+          vxaudit select -observe "$OUT/full.json" -history "$OUT/hist.json" ./... 2>"$OUT/observe.log" || true
+          echo >>go.mod
+          vxaudit select -map "$OUT/map.json" -since HEAD -levers none -format list -report "$OUT/full-sel.json" ./... >"$OUT/full.list" 2>"$OUT/sel.log"
+          git checkout -q -- go.mod
+          echo >>go.mod
+          {
+            echo "{\"corpus\":\"${{ matrix.name }}\",\"n\":$N,\"full_wall_ms\":$FULL,\"selected\":$(jq .selected "$OUT/full-sel.json"),\"modes\":{"
+            sep=""
+            for mode in map history; do
+              H=""; [ "$mode" = history ] && H="-history $OUT/hist.json"
+              : >"$OUT/union-$mode.list"
+              walls=""
+              for i in $(seq 1 "$N"); do
+                vxaudit select -map "$OUT/map.json" -since HEAD -levers none -shard "$i/$N" $H -format list ./... >"$OUT/s$i-$mode.list" 2>>"$OUT/sel.log"
+                vxaudit select -map "$OUT/map.json" -since HEAD -levers none -shard "$i/$N" $H -format go-test ./... >"$OUT/s$i-$mode.cmd" 2>>"$OUT/sel.log"
+                cat "$OUT/s$i-$mode.list" >>"$OUT/union-$mode.list"
+                w=$(timed par "$OUT/s$i-$mode.cmd")
+                walls="$walls${walls:+,}$w"
+              done
+              exact=false
+              if [ "$(sort "$OUT/union-$mode.list" | uniq | wc -l)" = "$(wc -l <"$OUT/union-$mode.list")" ] && cmp -s <(sort "$OUT/union-$mode.list") <(sort "$OUT/full.list"); then exact=true; fi
+              echo "$sep\"$mode\":{\"walls_ms\":[$walls],\"union_exact\":$exact}"
+              sep=","
+            done
+            echo "}}"
+          } >"$OUT/shard.json"
+          git checkout -q -- go.mod
+          jq -c . "$OUT/shard.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.match.outputs.run == '1' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.name }}
+          path: out
