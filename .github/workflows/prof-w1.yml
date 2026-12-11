@@ -45,10 +45,19 @@ jobs:
       - name: match
         id: match
         run: |
+          msg=$(cat <<'MSG_EOF'
+          ${{ github.event.head_commit.message }}
+          MSG_EOF
+          )
           re='${{ inputs.corpora }}'
           if [ -z "$re" ]; then
-            if echo '${{ github.event.head_commit.message }}' | grep -q '\[full\]'; then re='.'; else re='^(uuid|mux|golang-lru|cobra)$'; fi
+            only=$(echo "$msg" | sed -n 's/.*\[only:\([^]]*\)\].*/\1/p' | head -1)
+            if [ -n "$only" ]; then re="$only"
+            elif echo "$msg" | grep -q '\[full\]'; then re='.'
+            else re='^(uuid|mux|golang-lru|cobra)$'; fi
           fi
+          ph=$(echo "$msg" | sed -n 's/.*\[phases:\([^]]*\)\].*/\1/p' | head -1)
+          echo "phases=${ph}" >>"$GITHUB_OUTPUT"
           if echo "${{ matrix.name }}" | grep -Eq "$re"; then echo "run=1" >>"$GITHUB_OUTPUT"; fi
       - if: steps.match.outputs.run == '1'
         uses: actions/checkout@v4
@@ -65,10 +74,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          gh release download "${{ inputs.tag || 'vxprof-w1-12' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          gh release download "${{ inputs.tag || 'vxprof-w1-13' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
           chmod +x "$RUNNER_TEMP/bin/vxprof"
           test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
-          { echo "nproc: $(nproc)"; lscpu | grep -E 'Model name' || true; go version; echo "tag: ${{ inputs.tag || 'vxprof-w1-12' }}"; } | tee "$OUT/runner.txt"
+          { echo "nproc: $(nproc)"; lscpu | grep -E 'Model name' || true; go version; echo "tag: ${{ inputs.tag || 'vxprof-w1-13' }}"; } | tee "$OUT/runner.txt"
       - if: steps.match.outputs.run == '1'
         name: corpus
         run: |
@@ -80,7 +89,7 @@ jobs:
         name: measure
         working-directory: ${{ runner.temp }}/corpus
         env:
-          PHASES: ${{ inputs.phases || 'exact,wall,benchwall,paired' }}
+          PHASES: ${{ inputs.phases || steps.match.outputs.phases || 'exact,wall,benchwall,paired' }}
           CORPUS: ${{ matrix.name }}
           FPCOUNT: '3'
           FPPROC: '4'
