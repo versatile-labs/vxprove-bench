@@ -443,38 +443,48 @@ def owner_pairs(path, names):
 
 
 def phase_exact():
-    res = {"corpus": NAME, "packages": [], "misses": [], "total": 0, "exact": 0, "within": 0}
-    rc, wall, data, err = vx_tests(["-top", "1"], "exact.vx")
-    res["vx_rc"], res["vx_err"] = rc, err
-    if data is None:
-        return res
+    res = {"corpus": NAME, "misses": [], "varying": [], "total": 0, "stable": 0, "native_exact": 0, "native_varies": 0, "native_equal": 0}
+    vruns = []
+    for i in range(5):
+        rc, wall, data, err = vx_tests(["-top", "1"], "exact.vx%d" % i)
+        if data is None:
+            res["vx_err"] = err
+            return res
+        vruns.append({(t["package"], t["name"]): t for t in data.get("tests") or [] if t["passed"]})
+    keys = [k for k in vruns[0] if all(k in r for r in vruns)]
+    val = lambda r, k: (r[k].get("alloc_bytes", 0), r[k].get("alloc_objects", 0))
     byPkg = {}
-    for t in data.get("tests") or []:
-        if t["passed"]:
-            byPkg.setdefault(t["package"], {})[t["name"]] = t
-    for imp, tests in byPkg.items():
+    for k in keys:
+        byPkg.setdefault(k[0], set()).add(k[1])
+    nat = {}
+    for imp, names in byPkg.items():
         runs = []
         for i in range(3):
             f = os.path.join(OUT, "exact.mem")
             if os.path.exists(f):
                 os.remove(f)
-            run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", f, "-memprofilerate", "1", imp], 1500)
-            runs.append(owner_pairs(f, set(tests)) if os.path.exists(f) else {})
-        for name, t in tests.items():
-            res["total"] += 1
-            nat = [r.get(name, (0, 0)) for r in runs]
-            vb, vo = t.get("alloc_bytes", 0), t.get("alloc_objects", 0)
-            det = all(n == nat[0] for n in nat)
-            if det:
-                ok = (vb, vo) == nat[0]
-                kind = "exact"
+            run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", f, "-memprofilerate", "1", imp], 1500, {"GOGC": "off"})
+            runs.append(owner_pairs(f, names) if os.path.exists(f) else {})
+        for n in names:
+            nat[(imp, n)] = [r.get(n, (0, 0)) for r in runs]
+    for k in keys:
+        res["total"] += 1
+        vs = [val(r, k) for r in vruns]
+        stable = all(v == vs[0] for v in vs)
+        ns = nat[k]
+        ndet = all(n == ns[0] for n in ns)
+        if stable:
+            res["stable"] += 1
+        else:
+            res["varying"].append({"test": k[0] + "." + k[1], "vx": vs, "approx": bool(vruns[0][k].get("alloc_approx"))})
+        if ndet:
+            res["native_exact"] += 1
+            if vs[0] == ns[0]:
+                res["native_equal"] += 1
             else:
-                ok = min(n[0] for n in nat) <= vb <= max(n[0] for n in nat) and min(n[1] for n in nat) <= vo <= max(n[1] for n in nat)
-                kind = "within"
-            if ok:
-                res["exact" if det else "within"] += 1
-            else:
-                res["misses"].append({"test": imp + "." + name, "kind": kind, "vx": [vb, vo], "native": nat, "approx": bool(t.get("alloc_approx"))})
+                res["misses"].append({"test": k[0] + "." + k[1], "vx": vs[0], "native": ns[0], "approx": bool(vruns[0][k].get("alloc_approx"))})
+        else:
+            res["native_varies"] += 1
     return res
 
 
@@ -483,6 +493,25 @@ def timed(cmd, n=3):
     for _ in range(n):
         ws.append(run(cmd, 3000)[1])
     return ws
+
+
+def tm(cmd):
+    rc, w, _, err = run(["/usr/bin/time", "-f", "VXT %e %U %S %M"] + cmd, 3000)
+    for l in reversed(err.splitlines()):
+        if l.startswith("VXT "):
+            f = l.split()
+            return {"wall": float(f[1]), "cpu": float(f[2]) + float(f[3]), "rss_kb": int(f[4]), "rc": rc}
+    return {"wall": w, "cpu": 0.0, "rss_kb": 0, "rc": rc}
+
+
+def tm_native(pk, flags):
+    tot = {"wall": 0.0, "cpu": 0.0, "rss_kb": 0}
+    for imp in pk:
+        r = tm(["go", "test", "-count=1", "-run", "^Test"] + flags + [imp])
+        tot["wall"] += r["wall"]
+        tot["cpu"] += r["cpu"]
+        tot["rss_kb"] = max(tot["rss_kb"], r["rss_kb"])
+    return tot
 
 
 def phase_wall():
@@ -506,6 +535,14 @@ def phase_wall():
     res["vx_B_j1"] = timed(base + ["-j", "1", "./..."])
     res["vx_B_jN"] = timed(base + ["./..."])
     res["packages"] = len(pk)
+    mp = os.path.join(OUT, "r.")
+    res["res_native_A"] = tm_native(pk, ["-blockprofile", mp + "b", "-mutexprofile", mp + "m"])
+    res["res_native_B"] = tm_native(pk, ["-memprofile", mp + "mem", "-memprofilerate", "1"])
+    base = [VX, "tests", "-runs", "1", "-format", "json", "-o", os.devnull]
+    res["res_vx_A_j1"] = tm(base + ["-j", "1", "-no-alloc", "-block", "-mutex", "./..."])
+    res["res_vx_B_j1"] = tm(base + ["-j", "1", "./..."])
+    res["res_vx_A_jN"] = tm(base + ["-no-alloc", "-block", "-mutex", "./..."])
+    res["res_vx_B_jN"] = tm(base + ["./..."])
     return res
 
 
