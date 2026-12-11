@@ -653,7 +653,31 @@ def phase_trace():
     return res
 
 
-for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench), ("exact", phase_exact), ("wall", phase_wall), ("benchwall", phase_benchwall), ("paired", phase_paired), ("trace", phase_trace)):
+def phase_pgo():
+    res = {"corpus": NAME}
+    if not has_bench():
+        res["no_benchmarks"] = True
+        return res
+    rc, _, out, _ = run(["grep", "-rl", "--include=*_test.go", "^func Benchmark", "."])
+    d = os.path.dirname(out.split()[0])
+    prof_file = os.path.join(OUT, "cpu.pgo")
+    rc, _, _, err = run(["go", "test", "-run", "^$", "-bench", ".", "-benchtime", "200ms", "-cpuprofile", prof_file, "./" + d.lstrip("./")], 1800)
+    res["profile_rc"] = rc
+    if rc != 0:
+        res["err"] = err[-300:]
+        return res
+    path = os.path.join(OUT, "pgo.json")
+    rc, wall, _, err = run([VX, "bench", "-keep-going", "-format", "json", "-o", path, "-against", "HEAD", "-base-pgo", "off", "-head-pgo", prof_file, "-count", "5", "-processes", "4", "-benchtime", FPBT, "./..."], 3000)
+    j = load(path) or {}
+    vs = j.get("verdicts") or []
+    res["rc"], res["wall"], res["err"] = rc, wall, err[-300:]
+    res["faster"] = [(v["test"], v.get("delta_pct")) for v in vs if v.get("improvement") and v["metric"] == "bench_ns_op"]
+    res["regressions"] = [(v["test"], v["metric"], v.get("delta_pct")) for v in vs if v.get("regression")]
+    res["benchmarks"] = len({v["test"] for v in vs})
+    return res
+
+
+for ph, fn in (("block", phase_block), ("alloc", phase_alloc), ("bench", phase_bench), ("exact", phase_exact), ("wall", phase_wall), ("benchwall", phase_benchwall), ("paired", phase_paired), ("trace", phase_trace), ("pgo", phase_pgo)):
     if ph in PHASES:
         try:
             r = fn()
