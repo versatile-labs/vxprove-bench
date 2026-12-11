@@ -73,7 +73,7 @@ jobs:
       - name: replay
         working-directory: ${{ runner.temp }}/corpus
         run: |
-          timeout 19000 vxaudit ci -replay "${{ inputs.commits }}" -runs "${{ inputs.runs }}" -map-every "${{ inputs.map_every }}" -report "$OUT/ci.json" ./... >"$OUT/ci.md" 2>"$OUT/ci.log" || echo "replay failed" | tee -a "$OUT/runner.txt"
+          timeout 19000 vxaudit ci -replay "${{ inputs.commits }}" -runs "${{ inputs.runs }}" -map-every "${{ inputs.map_every }}" -measure-out "$OUT/ci.json" ./... >"$OUT/ci.md" 2>"$OUT/ci.log" || echo "replay failed" | tee -a "$OUT/runner.txt"
           sed "s/^### .*: /### ${{ matrix.name }}: /" "$OUT/ci.md" | tee -a "$GITHUB_STEP_SUMMARY" || true
       - if: always()
         uses: actions/upload-artifact@v4
