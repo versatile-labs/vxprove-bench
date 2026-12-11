@@ -661,7 +661,7 @@ def phase_pgo():
     rc, _, out, _ = run(["grep", "-rl", "--include=*_test.go", "^func Benchmark", "."])
     d = os.path.dirname(out.split()[0])
     prof_file = os.path.join(OUT, "cpu.pgo")
-    rc, _, _, err = run(["go", "test", "-run", "^$", "-bench", ".", "-benchtime", "200ms", "-cpuprofile", prof_file, "./" + d.lstrip("./")], 1800)
+    rc, _, _, err = run(["go", "test", "-run", "^$", "-bench", ".", "-benchtime", "200ms", "-cpuprofile", prof_file, "-o", os.path.join(OUT, "bench.test"), "./" + d.lstrip("./")], 1800)
     res["profile_rc"] = rc
     if rc != 0:
         res["err"] = err[-300:]
