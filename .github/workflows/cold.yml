@@ -18,6 +18,9 @@ on:
       max_pkgs:
         description: Packages mutated per repository (largest non-test line count, with passing tests)
         default: '5'
+      ab_tag:
+        description: When set, run only the vxprove sides with tag and then with ab_tag, on this one runner
+        default: ''
       truth_sha:
         description: When set, run the truth job for one mutant instead of the parity job
         default: ''
@@ -65,6 +68,11 @@ jobs:
           gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p "${{ inputs.bin }}" -D "$RUNNER_TEMP/bin"
           [ "${{ inputs.bin }}" = vxprove ] || mv "$RUNNER_TEMP/bin/${{ inputs.bin }}" "$RUNNER_TEMP/bin/vxprove"
           chmod +x "$RUNNER_TEMP/bin/vxprove"
+          if [ -n "${{ inputs.ab_tag }}" ]; then
+            mkdir -p "$RUNNER_TEMP/binb"
+            gh release download "${{ inputs.ab_tag }}" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/binb"
+            mv "$RUNNER_TEMP/binb/vxaudit" "$RUNNER_TEMP/binb/vxprove"; chmod +x "$RUNNER_TEMP/binb/vxprove"
+          fi
           GOBIN="$RUNNER_TEMP/bin" go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0
           GOBIN="$RUNNER_TEMP/bin" go install github.com/aclfe/gorgon/cmd/gorgon@a31d40605c1c63a6beb48a41fc2f15e6969ce41e || echo "gorgon does not build" | tee -a "$OUT/runner.txt"
           test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
@@ -98,6 +106,14 @@ jobs:
           }
           GR=arith,boundary,cond,incdec,invert-negatives
           GO=arith,cond,logic,boundary,invert-assignments,assign-compound,extreme,return-zero,switch-default-removal,case-swap,incdec,invert-negatives,const-replacement,early-return-removal,invert-loopctrl,defer-removal,if-true,if-false,call-removal,error-check-removal,goroutine-removal,panic-removal,nil-check-removal,loop-body-removal,loop-break-first,variable-replacement
+          if [ -n "${{ inputs.ab_tag }}" ]; then
+            for leg in a b; do
+              B="$RUNNER_TEMP/bin/vxprove"; [ $leg = b ] && B="$RUNNER_TEMP/binb/vxprove"
+              side ab-$leg-gremlins 1 1020 "$B" -mutate -budget ${BUDGET}s -operators $GR -cache "" -o "$OUT/ab-$leg-gremlins.json" $PKGS
+              side ab-$leg-gorgon 1 1020 "$B" -mutate -budget ${BUDGET}s -operators $GO -cache "" -o "$OUT/ab-$leg-gorgon.json" $PKGS
+            done
+            exit 0
+          fi
           side vxprove-gremlins 1 1020 vxprove -mutate -budget ${BUDGET}s -operators $GR -cache "" -o "$OUT/vxprove-gremlins.json" $PKGS
           side vxprove-gorgon 1 1020 vxprove -mutate -budget ${BUDGET}s -operators $GO -cache "" -o "$OUT/vxprove-gorgon.json" $PKGS
           git checkout -q -- . && git clean -qfd
@@ -121,7 +137,7 @@ jobs:
           go run "$GITHUB_WORKSPACE/bench/scripts/funclits.go" "$PWD" >"$OUT/funclits.json" 2>/dev/null || echo '{}' >"$OUT/funclits.json"
           python3 -I "$GITHUB_WORKSPACE/bench/scripts/compare.py" || true
           mkdir -p "$OUT/pack"
-          cp "$OUT"/parity.json "$OUT"/sample.json "$OUT"/pkgs.txt "$OUT"/sample.log "$OUT"/sha.txt "$OUT"/runner.txt "$OUT"/skipped.txt "$OUT"/*.time "$OUT"/*.rc "$OUT"/gremlins.json "$OUT"/vxprove-gremlins.json "$OUT"/vxprove-gorgon.json "$OUT/pack/" 2>/dev/null || true
+          cp "$OUT"/parity.json "$OUT"/sample.json "$OUT"/pkgs.txt "$OUT"/sample.log "$OUT"/sha.txt "$OUT"/runner.txt "$OUT"/skipped.txt "$OUT"/*.time "$OUT"/*.rc "$OUT"/gremlins.json "$OUT"/vxprove-gremlins.json "$OUT"/vxprove-gorgon.json "$OUT"/ab-*.json "$OUT/pack/" 2>/dev/null || true
           for f in "$OUT"/*.log; do tail -n 40 "$f" >"$OUT/pack/$(basename "$f").tail"; done 2>/dev/null || true
           cp "$OUT/gorgon.1.log" "$OUT/pack/" 2>/dev/null || true
           gzip -c "$OUT/gremlins.1.log" >"$OUT/pack/gremlins.1.log.gz" 2>/dev/null || true
