@@ -1,7 +1,5 @@
 name: peer-golden
 on:
-  push:
-    branches: [peer-golden]
   workflow_dispatch:
     inputs:
       only:
@@ -263,6 +261,7 @@ jobs:
           (cd "$RUNNER_TEMP/gin" && go mod download)
           one uuid "$RUNNER_TEMP/uuid" ./...
           one gin-binding "$RUNNER_TEMP/gin" ./binding/...
+          python3 "$GITHUB_WORKSPACE/scripts/v7status.py" "$OUT/uuid.true.json" >>"$OUT/cost.txt"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
