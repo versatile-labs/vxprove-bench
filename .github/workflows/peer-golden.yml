@@ -115,7 +115,7 @@ jobs:
             gorgon -config "g_$op.yml" . >"$OUT/set_$op.peer.out" 2>&1; cp "r_$op.json" "$OUT/set_$op.peer.json"
           done
           cp -r "$GITHUB_WORKSPACE/peer-fixture3" "$RUNNER_TEMP/s3"; cd "$RUNNER_TEMP/s3"
-          timeout -s INT 4 gremlins unleash >"$OUT/sig.peer.out" 2>"$OUT/sig.peer.err"; echo "exit=$?" >"$OUT/sig.peer.exit"
+          timeout -s INT --preserve-status 4 gremlins unleash >"$OUT/sig.peer.out" 2>"$OUT/sig.peer.err"; echo "exit=$?" >"$OUT/sig.peer.exit"
       - name: vxaudit
         run: |
           set +e; OUT="$GITHUB_WORKSPACE/out"; mkdir -p "$OUT/vx"
@@ -132,7 +132,7 @@ jobs:
             "$VX" gorgon -config "g_$op.yml" . >"$OUT/vx/set_$op.out" 2>&1; cp "r_$op.json" "$OUT/vx/set_$op.json"
           done
           cd "$RUNNER_TEMP/s3"
-          timeout -s INT 4 "$VX" gremlins unleash >"$OUT/vx/sig.out" 2>"$OUT/vx/sig.err"; echo "exit=$?" >"$OUT/vx/sig.exit"
+          timeout -s INT --preserve-status 4 "$VX" gremlins unleash >"$OUT/vx/sig.out" 2>"$OUT/vx/sig.err"; echo "exit=$?" >"$OUT/vx/sig.exit"
       - name: diff
         run: python3 scripts/peer_diff.py out | tee out/diff.txt
       - if: always()
