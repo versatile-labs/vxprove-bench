@@ -172,31 +172,6 @@ def run_cum(binary, pkgdir, n, focus, i, tag):
     return max(c for _, c in rows) if rows else None
 
 
-def profile_pair(pre, post, n, focus, runs=7):
-    a, b = [], []
-    for i in range(runs):
-        for lst, (binary, d), tag in ((a, pre, "a"), (b, post, "b")):
-            v = run_cum(binary, d, n, focus, i, tag)
-            if v is not None:
-                lst.append(v)
-    med = lambda l: statistics.median(l) if l else None
-    return med(a), med(b), a, b
-
-
-def bench_pair(pre, post, n, bench, runs=5):
-    vals = {"pre": [], "post": []}
-    for i in range(runs):
-        for side, (binary, d) in (("pre", pre), ("post", post)):
-            rc, out, _ = sh([binary, "-test.run", "^$", "-test.bench", "^%s$" % bench, "-test.benchtime", "%dx" % n], d)
-            ns = [float(m.group(1)) for m in re.finditer(r"([0-9.]+)\s+ns/op", out)]
-            if ns:
-                vals[side].append(sum(ns))
-    a, b = vals["pre"], vals["post"]
-    if not a or not b:
-        return None, a, b
-    return 1.0 - statistics.median(b) / statistics.median(a), a, b
-
-
 def mem_bytes(binary, pkgdir, n, focus, i, tag):
     p = os.path.join(pkgdir, ".vx%s%d.mem" % (tag, i))
     rc, _, _ = sh([binary, "-test.run", "^TestVxCausalShim$", "-test.memprofile", p], pkgdir, {"VXN": str(n)})
@@ -210,19 +185,43 @@ def mem_bytes(binary, pkgdir, n, focus, i, tag):
     return (0.0, float(t.group(1))) if t else None
 
 
-def removed_alloc_fraction(pre, post, n, focus, runs=3):
-    a, b = [], []
-    for i in range(runs):
-        for lst, (binary, d), tag in ((a, pre, "a"), (b, post, "b")):
-            v = mem_bytes(binary, d, n, focus, i, tag)
+def spread_ratio(xs):
+    if len(xs) < 2:
+        return 0.0
+    m = statistics.median(xs)
+    return (max(xs) - min(xs)) / 2 / abs(m) if m else 0.0
+
+
+def paired_profiles(pre, post, n, focus, base=5, top=9):
+    cpu = {"pre": [], "post": []}
+    mem = {"pre": [], "post": []}
+    sides = (("pre", pre), ("post", post))
+    for i in range(top):
+        for side, (binary, d) in sides:
+            v = run_cum(binary, d, n, focus, i, side[0])
+            if v is not None:
+                cpu[side].append(v)
+        for side, (binary, d) in sides:
+            v = mem_bytes(binary, d, n, focus, i, side[0])
             if v:
-                lst.append(v)
-    if not a or not b:
-        return None
+                mem[side].append(v)
+        if i + 1 >= base:
+            n_c = min(len(cpu["pre"]), len(cpu["post"]))
+            sf = [1.0 - cpu["post"][j] / cpu["pre"][j] for j in range(n_c) if cpu["pre"][j]]
+            fr = [(mem["pre"][j][0] - mem["post"][j][0]) / mem["pre"][j][1] for j in range(min(len(mem["pre"]), len(mem["post"]))) if mem["pre"][j][1]]
+            if spread_ratio(sf) <= 0.3 and (not fr or spread_ratio(fr) <= 0.3):
+                break
     med = statistics.median
-    f_pre, t_pre = med([x[0] for x in a]), med([x[1] for x in a])
-    f_post = med([x[0] for x in b])
-    return max(0.0, (f_pre - f_post) / t_pre) if t_pre else 0.0
+    c_pre = med(cpu["pre"]) if cpu["pre"] else None
+    c_post = med(cpu["post"]) if cpu["post"] else None
+    frac = None
+    if mem["pre"] and mem["post"]:
+        t_pre = med([x[1] for x in mem["pre"]])
+        frac = max(0.0, (med([x[0] for x in mem["pre"]]) - med([x[0] for x in mem["post"]])) / t_pre) if t_pre else 0.0
+        total = (med([x[1] for x in mem["pre"]]) - med([x[1] for x in mem["post"]])) / t_pre if t_pre else 0.0
+    else:
+        total = None
+    return c_pre, c_post, frac, total, cpu, mem
 
 
 def func_ranges(src):
@@ -337,8 +336,10 @@ def evaluate(case, vx, work):
         return res
     n = int(m.group(1))
     res["iterations"] = n
-    c_pre, c_post, runs_pre, runs_post = profile_pair(bins["pre"], bins["post"], n, focus)
-    res["profile"] = {"func_pre_s": c_pre, "func_post_s": c_post, "runs_pre": runs_pre, "runs_post": runs_post}
+    c_pre, c_post, frac, total_removed, cpu_runs, mem_runs = paired_profiles(bins["pre"], bins["post"], n, focus)
+    res["profile"] = {"func_pre_s": c_pre, "func_post_s": c_post, "runs_pre": cpu_runs["pre"], "runs_post": cpu_runs["post"], "mem_runs": len(mem_runs["pre"])}
+    res["removed_alloc_frac"] = frac
+    res["removed_alloc_total_frac"] = total_removed
     bsp, bpre, bpost = bench_pair(bins["pre"], bins["post"], n, case["bench"])
     res["bench_speedup"] = bsp
     res["bench_ns_pre"] = bpre
@@ -367,8 +368,6 @@ def evaluate(case, vx, work):
 
     direct = None
     if s_f is not None:
-        frac = removed_alloc_fraction(bins["pre"], bins["post"], n, focus)
-        res["removed_alloc_frac"] = frac
         e = product_prediction(direct_speedup(max(s_f, 0.0)), frac)
         if e is not None:
             direct = min(100.0, e["predicted_gain_pct"])
