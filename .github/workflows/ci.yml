@@ -66,15 +66,21 @@ jobs:
       - name: replay
         working-directory: ${{ runner.temp }}/corpus
         run: |
-          timeout 19000 vxaudit ci -replay "${{ matrix.commits }}" -runs "${{ inputs.runs }}" -map-every "${{ inputs.map_every }}" -runner "${{ inputs.runner }}" -measure-out "$OUT/ci.json" ./... >"$OUT/ci.md" 2>"$OUT/ci.log" || echo "replay failed" | tee -a "$OUT/runner.txt"
+          timeout 19000 vxaudit ci -replay "${{ matrix.commits }}" -runs "${{ inputs.runs }}" -map-every "${{ inputs.map_every }}" -runner "${{ inputs.runner }}" -forced -measure-out "$OUT/ci.json" ./... >"$OUT/ci.md" 2>"$OUT/ci.log" || echo "replay failed" | tee -a "$OUT/runner.txt"
           sed "s/^### .*: /### ${{ matrix.name }}: /" "$OUT/ci.md" | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: gate
+        shell: bash
         run: |
-          jq -e '[.commits[] | select((.skipped // "") == "")] as $ok
+          set -euo pipefail
+          jq '[.commits[] | select((.skipped // "") == "")] as $ok
             | {measured: ($ok | length), skipped: ([.commits[] | select((.skipped // "") != "")] | length),
                misses: ([$ok[] | (.ci_misses // []) | length] | add // 0),
-               unseen: ([$ok[] | (.ci_unseen_failures // []) | length] | add // 0)}
-            | ., (.measured >= 20 and .misses == 0 and .unseen == 0)' "$OUT/ci.json" | tee -a "$GITHUB_STEP_SUMMARY"
+               unseen: ([$ok[] | (.ci_unseen_failures // []) | length] | add // 0),
+               forced_misses: ([$ok[] | (.forced_misses // []) | length] | add // 0),
+               forced_unseen: ([$ok[] | (.forced_unseen_failures // []) | length] | add // 0),
+               forced_measured: ([$ok[] | select((.forced_ms // []) | length > 0)] | length)}' "$OUT/ci.json" >"$OUT/gate.json"
+          tee -a "$GITHUB_STEP_SUMMARY" <"$OUT/gate.json"
+          jq -e '.measured >= 20 and .forced_measured == .measured and .misses == 0 and .unseen == 0 and .forced_misses == 0 and .forced_unseen == 0' "$OUT/gate.json" >/dev/null
       - if: always()
         uses: actions/upload-artifact@v4
         with:
