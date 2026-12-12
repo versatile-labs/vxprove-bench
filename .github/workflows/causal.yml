@@ -6,7 +6,7 @@ on:
     inputs:
       tag:
         description: Release tag holding the vxprof binary
-        default: vxprof-causal-4
+        default: vxprof-causal-5
       cpu_time:
         description: Measure process CPU time (load-proof) instead of wall in causal
         default: '1'
@@ -63,7 +63,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          gh release download "${{ inputs.tag || 'vxprof-causal-4' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          gh release download "${{ inputs.tag || 'vxprof-causal-5' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
           chmod +x "$RUNNER_TEMP/bin/vxprof"
       - name: evaluate
         run: |

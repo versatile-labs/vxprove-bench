@@ -197,6 +197,34 @@ def bench_pair(pre, post, n, bench, runs=5):
     return 1.0 - statistics.median(b) / statistics.median(a), a, b
 
 
+def mem_bytes(binary, pkgdir, n, focus, i, tag):
+    p = os.path.join(pkgdir, ".vx%s%d.mem" % (tag, i))
+    rc, _, _ = sh([binary, "-test.run", "^TestVxCausalShim$", "-test.memprofile", p], pkgdir, {"VXN": str(n)})
+    if rc or not os.path.exists(p):
+        return None
+    rc, out, _ = sh(["go", "tool", "pprof", "-sample_index=alloc_space", "-unit=B", "-top", "-nodecount=5000", "-nodefraction=0", "-edgefraction=0", "-focus=" + focus, binary, p], pkgdir)
+    m = re.search(r"accounting for ([0-9.]+)B, [0-9.]+% of ([0-9.]+)B total", out)
+    if m:
+        return float(m.group(1)), float(m.group(2))
+    t = re.search(r"of ([0-9.]+)B total", out)
+    return (0.0, float(t.group(1))) if t else None
+
+
+def removed_alloc_fraction(pre, post, n, focus, runs=3):
+    a, b = [], []
+    for i in range(runs):
+        for lst, (binary, d), tag in ((a, pre, "a"), (b, post, "b")):
+            v = mem_bytes(binary, d, n, focus, i, tag)
+            if v:
+                lst.append(v)
+    if not a or not b:
+        return None
+    med = statistics.median
+    f_pre, t_pre = med([x[0] for x in a]), med([x[1] for x in a])
+    f_post = med([x[0] for x in b])
+    return max(0.0, (f_pre - f_post) / t_pre) if t_pre else 0.0
+
+
 def func_ranges(src):
     lines = src.splitlines()
     out = []
@@ -344,17 +372,23 @@ def evaluate(case, vx, work):
         return gain
 
     direct = None
-    if s_f is not None and s_f > 0:
-        direct = causal_gain(direct_speedup(s_f), "causal.direct.json")
+    if s_f is not None:
+        causal_gain(direct_speedup(max(s_f, 0.0)), "causal.direct.json")
+        best = (res.get("causal_effects") or {}).get("causal.direct.json")
+        frac = removed_alloc_fraction(bins["pre"], bins["post"], n, focus)
+        res["removed_alloc_frac"] = frac
+        if best is not None and frac is not None:
+            cpu = best.get("cum_share_pct", best["cpu_share_pct"]) * max(s_f, 0.0)
+            gc = best.get("gc_share_pct", 0.0) * frac
+            res["pred_cpu_pct"], res["pred_gc_pct"] = cpu, gc
+            direct = min(100.0, cpu + gc)
     linear = predict_linear(causal_gain(SPEEDUP, "causal.half.json"), s_f)
-    if s_f is not None and s_f <= 0:
-        direct = 0.0
     res["predicted_gain_pct"] = direct
     res["predicted_linear_pct"] = linear
     res["real_gain_pct"] = real
     res["ratio"] = (direct / real) if direct is not None and real else None
     res["ratio_linear"] = (linear / real) if linear is not None and real else None
-    res["method"] = ((res.get("causal_effects") or {}).get("causal.direct.json") or {}).get("method")
+    res["method"] = "cum-cpu+gc-alloc" if res.get("pred_cpu_pct") is not None else None
     if real is None and "reason" not in res:
         res["reason"] = "real gain unavailable: the benchmark comparison had too few pairs"
     res["verdict"] = judge(direct, real) if res["valid"] else "invalid"
