@@ -142,7 +142,32 @@ def phase_cpuwall():
     return res
 
 
-for ph, fn in (("exact", phase_exact), ("stable", phase_stable), ("cpuwall", phase_cpuwall)):
+def phase_drift():
+    import re
+    pat = re.compile(os.environ.get("DRIFT_RE", "TestBuildModelList_|TestLifeCycleHook"))
+    reps = int(os.environ.get("DRIFT_REPS", "6"))
+    res = {"corpus": NAME, "reps": reps, "tests": {}}
+    for imp in PK:
+        rc, _, out, _ = w.run(["go", "test", "-list", "^Test", imp], 600)
+        names = {n for n in (out or "").split() if n.startswith("Test") and pat.search(n)}
+        if not names:
+            continue
+        runs = []
+        for i in range(reps):
+            f = os.path.join(OUT, "drift.mem")
+            if os.path.exists(f):
+                os.remove(f)
+            w.run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", f, "-memprofilerate", "1", imp], 1500)
+            runs.append(w.owner_pairs(f, names) if os.path.exists(f) else {})
+        for n in sorted(names):
+            res["tests"][imp + "." + n] = [list(r.get(n, (0, 0))) for r in runs]
+    vals = list(res["tests"].values())
+    res["identical"] = sum(1 for v in vals if len({tuple(x) for x in v}) == 1)
+    res["total"] = len(vals)
+    return res
+
+
+for ph, fn in (("exact", phase_exact), ("stable", phase_stable), ("cpuwall", phase_cpuwall), ("drift", phase_drift)):
     if ph in os.environ.get("TOPPHASES", "exact,stable,cpuwall").split(","):
         t_ph = time.time()
         try:
