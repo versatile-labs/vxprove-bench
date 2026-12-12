@@ -252,7 +252,7 @@ jobs:
             done
           }
           git init -q "$RUNNER_TEMP/uuid" && git -C "$RUNNER_TEMP/uuid" fetch -q --depth 1 https://github.com/google/uuid 2d3c2a9cc518326daf99a383f07c4d3c44317e4d && git -C "$RUNNER_TEMP/uuid" checkout -q FETCH_HEAD
-          git init -q "$RUNNER_TEMP/gin" && git -C "$RUNNER_TEMP/gin" fetch -q --depth 1 https://github.com/gin-gonic/gin eb4d4b5 && git -C "$RUNNER_TEMP/gin" checkout -q FETCH_HEAD
+          git init -q "$RUNNER_TEMP/gin" && git -C "$RUNNER_TEMP/gin" fetch -q --depth 1 https://github.com/gin-gonic/gin eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8 && git -C "$RUNNER_TEMP/gin" checkout -q FETCH_HEAD
           (cd "$RUNNER_TEMP/gin" && go mod download)
           one uuid "$RUNNER_TEMP/uuid" ./...
           one gin-binding "$RUNNER_TEMP/gin" ./binding/...
