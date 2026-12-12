@@ -347,51 +347,43 @@ def evaluate(case, vx, work):
     res["function_speedup"] = s_f
     if c_pre is None or c_post is None:
         res["reason"] = "touched functions %s absent from the %s profile" % (names, "pre" if c_pre is None else "post")
-    def causal_gain(speedup, name):
-        cout = os.path.join(root, name)
-        rc, _, err = sh([vx, "causal", "-C", wt, "-run", "^TestVxCausalShim$", "-targets", "8"] + CPU_FLAG + ["-speedup", "%.4f" % speedup, "-format", "json", "-o", cout, case["pkg"]], wt, {"VXN": str(n)}, 1500)
-        gain = None
-        best = None
+    def product_prediction(speedup, frac):
+        cout = os.path.join(root, "causal.expect.json")
+        pattern = r"\.(" + "|".join(re.escape(x) for x in names) + r")$"
+        expect = "%s=%.6f:%.6f" % (pattern, max(s_f, 0.0), frac or 0.0)
+        rc, _, err = sh([vx, "causal", "-C", wt, "-run", "^TestVxCausalShim$", "-targets", "8", "-profiles", "5"] + CPU_FLAG + ["-speedup", "%.4f" % speedup, "-expect", expect, "-format", "json", "-o", cout, case["pkg"]], wt, {"VXN": str(n)}, 2400)
         try:
-            matching = []
             for r in json.load(open(cout)).get("causal") or []:
                 for e in r.get("effects") or []:
-                    if re.search(focus, e.get("func", "")):
-                        matching.append(e)
-                        if best is None or e.get("cum_share_pct", e["cpu_share_pct"]) > best.get("cum_share_pct", best["cpu_share_pct"]):
-                            best = e
-            if best is not None:
-                gain = best["predicted_gain_pct"]
-                if best.get("method") == "amdahl":
-                    gain = min(100.0, best.get("cum_amdahl_gain_pct", best["predicted_gain_pct"]))
-                res.setdefault("causal_effects", {})[name] = dict(best, matched=[e["func"] for e in matching])
-            else:
-                res.setdefault("reason", "no touched function is among the causal targets")
+                    if e.get("method") == "expect":
+                        res["causal_effects"] = {"expect": e}
+                        res["expect_arg"] = expect
+                        return e
+                res["unmatched"] = r.get("unmatched_expectations")
+            res["reason"] = "no touched function is among the causal targets"
         except Exception as e:
-            res["causal_error_" + name] = str(e)[:200] + err[-200:]
-        return gain
+            res["causal_error"] = str(e)[:200] + err[-300:]
+        return None
 
     direct = None
     if s_f is not None:
-        causal_gain(direct_speedup(max(s_f, 0.0)), "causal.direct.json")
-        best = (res.get("causal_effects") or {}).get("causal.direct.json")
         frac = removed_alloc_fraction(bins["pre"], bins["post"], n, focus)
         res["removed_alloc_frac"] = frac
-        if best is not None and frac is not None:
-            cpu = best.get("cum_share_pct", best["cpu_share_pct"]) * max(s_f, 0.0)
-            gc = best.get("gc_share_pct", 0.0) * frac
-            res["pred_cpu_pct"], res["pred_gc_pct"] = cpu, gc
-            direct = min(100.0, cpu + gc)
-    linear = predict_linear(causal_gain(SPEEDUP, "causal.half.json"), s_f)
+        e = product_prediction(direct_speedup(max(s_f, 0.0)), frac)
+        if e is not None:
+            direct = min(100.0, e["predicted_gain_pct"])
+            res["spread_pct"] = e.get("spread_pct")
+            res["unstable"] = e.get("unstable")
+    linear = None
     res["predicted_gain_pct"] = direct
     res["predicted_linear_pct"] = linear
     res["real_gain_pct"] = real
     res["ratio"] = (direct / real) if direct is not None and real else None
     res["ratio_linear"] = (linear / real) if linear is not None and real else None
-    res["method"] = "cum-cpu+gc-alloc" if res.get("pred_cpu_pct") is not None else None
+    res["method"] = "expect" if direct is not None else None
     if real is None and "reason" not in res:
         res["reason"] = "real gain unavailable: the benchmark comparison had too few pairs"
-    res["verdict"] = judge(direct, real) if res["valid"] else "invalid"
+    res["verdict"] = "invalid" if not res["valid"] else ("refused" if res.get("unstable") else judge(direct, real))
     res["verdict_linear"] = judge(linear, real) if res["valid"] else "invalid"
     if not res["valid"]:
         res["reason"] = "real gain %s%% is not above the noise floor %.1f%%" % ("n/a" if real is None else "%.1f" % real, floor)
