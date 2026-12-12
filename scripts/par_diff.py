@@ -12,6 +12,12 @@ def load(path):
     return {x['key']: x['status'] for x in m.get('mutants', [])}
 
 
+def price(path):
+    with open(path, encoding='utf-8') as f:
+        pk = (json.load(f).get('mutation') or {}).get('packages') or []
+    return (sum(p.get('revoted', 0) for p in pk), sum(p.get('revotes', 0) for p in pk), sum(p.get('revote_ms', 0) for p in pk))
+
+
 def wall(name):
     try:
         with open(os.path.join(OUT, name + '.time'), encoding='utf-8') as f:
@@ -48,19 +54,19 @@ for set_ in ('default', 'gorgon'):
         continue
     keys_all = set(j1) | set(j1b)
     stable = {k for k in keys_all if j1.get(k) == j1b.get(k)}
-    lines += ['### %s operators' % set_, '', '| side | mutants | diffs vs -j 1 (stable keys) | diffs on keys unstable at -j 1 | wall s |', '|---|---|---|---|---|',
-              '| j1 | %d | 0 | 0 | %s |' % (len(j1), wall(set_ + '-j1')),
-              '| j1b | %d | %d | | %s |' % (len(j1b), len(keys_all - stable), wall(set_ + '-j1b'))]
+    lines += ['### %s operators' % set_, '', '| side | mutants | diffs vs -j 1 (stable keys) | diffs on keys unstable at -j 1 | wall s | re-voted mutants | re-vote runs | re-vote ms |', '|---|---|---|---|---|---|---|---|',
+              '| j1 | %d | 0 | 0 | %s | %d | %d | %d |' % ((len(j1), wall(set_ + '-j1')) + price(os.path.join(OUT, set_ + '-j1.json'))),
+              '| j1b | %d | %d | | %s | %d | %d | %d |' % ((len(j1b), len(keys_all - stable), wall(set_ + '-j1b')) + price(os.path.join(OUT, set_ + '-j1b.json')))]
     for tag in ('jn', 'jnb', 'jover'):
         s = side(set_, tag)
         if s is None:
-            lines.append('| %s | missing | | | |' % tag)
+            lines.append('| %s | missing | | | | | | |' % tag)
             continue
         keys = set(s) | keys_all
         hard = sorted(k for k in keys & stable if j1.get(k) != s.get(k)) + sorted(k for k in (keys - keys_all) if k not in j1)
         soft = sorted(k for k in keys - stable if k in keys_all and s.get(k) not in (j1.get(k), j1b.get(k)))
         bad += len(hard)
-        lines.append('| %s | %d | %d | %d | %s |' % (tag, len(s), len(hard), len(soft), wall(set_ + '-' + tag)))
+        lines.append('| %s | %d | %d | %d | %s | %d | %d | %d |' % ((tag, len(s), len(hard), len(soft), wall(set_ + '-' + tag)) + price(os.path.join(OUT, '%s-%s.json' % (set_, tag)))))
         detail['%s-%s' % (set_, tag)] = {'hard': [(k, j1.get(k), s.get(k)) for k in hard], 'soft': [(k, j1.get(k), j1b.get(k), s.get(k)) for k in soft],
                                          'pairs': {'%s->%s' % kk: v for kk, v in pairs(j1, s, keys & stable).items()}}
     lines.append('')
