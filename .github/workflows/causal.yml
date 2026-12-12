@@ -6,7 +6,10 @@ on:
     inputs:
       tag:
         description: Release tag holding the vxprof binary
-        default: vxprof-w1-20
+        default: vxprof-causal-1
+      cpu_time:
+        description: Measure process CPU time (load-proof) instead of wall in causal
+        default: '1'
       cases:
         description: Regex over the case names (empty = all)
         default: ''
@@ -56,11 +59,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          gh release download "${{ inputs.tag || 'vxprof-w1-20' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          gh release download "${{ inputs.tag || 'vxprof-causal-1' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
           chmod +x "$RUNNER_TEMP/bin/vxprof"
       - name: evaluate
         run: |
           export VX="$RUNNER_TEMP/bin/vxprof"
+          export VXCAUSAL_CPU="${{ inputs.cpu_time || '1' }}"
           python3 -B "$GITHUB_WORKSPACE/bench/scripts/causal_eval.py" "${{ matrix.name }}"
       - if: always()
         uses: actions/upload-artifact@v4

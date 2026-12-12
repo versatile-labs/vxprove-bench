@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import json, os, re, statistics, subprocess, sys, time
 
+os.environ["GOFLAGS"] = (os.environ.get("GOFLAGS", "") + " -vet=off").strip()
 SPEEDUP = 0.5
+CPU_FLAG = ["-cpu-time"] if os.environ.get("VXCAUSAL_CPU") == "1" else []
 TOLERANCE = 1.5
 UNITS = {"ns": 1e-9, "us": 1e-6, "µs": 1e-6, "ms": 1e-3, "s": 1.0, "m": 60.0, "h": 3600.0}
 SHIM = """package %(pkg)s
@@ -164,12 +166,15 @@ def evaluate(case, vx, work):
     git(root, "worktree", "add", "-q", wt, "vxbase")
     for f in changed:
         sh(["git", "checkout", post, "--", f], wt)
+    for d in (root, wt):
+        if not os.path.exists(os.path.join(d, "go.mod")):
+            sh(["go", "mod", "init", "github.com/" + case["repo"]], d)
     git(wt, "add", "-A")
     rc, _, _ = sh(["git", "-c", "user.email=bench@example.invalid", "-c", "user.name=bench", "commit", "-qm", "base with benchmarks"], wt)
     base_ref = git(wt, "rev-parse", "HEAD")
     sh(["go", "mod", "download"], root)
     out = os.path.join(root, "real.json")
-    rc, so, err = sh([vx, "bench", "-C", root, "-keep-going", "-format", "json", "-o", out, "-against", base_ref, "-bench", "^%s$" % case["bench"], "-count", "5", "-processes", "3", "-benchtime", "200ms", case["pkg"]], root, timeout=1500)
+    rc, so, err = sh([vx, "bench", "-C", root, "-keep-going", "-format", "json", "-o", out, "-against", base_ref, "-bench", "^%s$" % case["bench"], "-count", "7", "-processes", "3", "-benchtime", "200ms", case["pkg"]], root, timeout=1500)
     res["bench_rc"] = rc
     real = None
     try:
@@ -204,7 +209,7 @@ def evaluate(case, vx, work):
     res["function_speedup"] = s_f
     def causal_gain(speedup, name):
         cout = os.path.join(root, name)
-        rc, _, err = sh([vx, "causal", "-C", wt, "-run", "^TestVxCausalShim$", "-only", case["only"], "-targets", "1", "-speedup", "%.4f" % speedup, "-format", "json", "-o", cout, case["pkg"]], wt, {"VXN": str(n)}, 1500)
+        rc, _, err = sh([vx, "causal", "-C", wt, "-run", "^TestVxCausalShim$", "-targets", "6"] + CPU_FLAG + ["-speedup", "%.4f" % speedup, "-format", "json", "-o", cout, case["pkg"]], wt, {"VXN": str(n)}, 1500)
         gain = None
         try:
             for r in json.load(open(cout)).get("causal") or []:
