@@ -3,10 +3,15 @@ on:
   push:
     branches: [peer-golden]
   workflow_dispatch:
+    inputs:
+      only:
+        description: all or cost
+        default: all
 permissions:
   contents: read
 jobs:
   golden:
+    if: github.event.inputs.only != 'cost'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -141,6 +146,7 @@ jobs:
           name: golden
           path: out
   uuid:
+    if: github.event.inputs.only != 'cost'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -185,6 +191,7 @@ jobs:
           path: out
 
   arbiter:
+    if: github.event.inputs.only != 'cost'
     needs: uuid
     runs-on: ubuntu-latest
     timeout-minutes: 180
