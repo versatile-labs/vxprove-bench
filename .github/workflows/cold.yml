@@ -106,6 +106,7 @@ jobs:
           cp "$OUT"/parity.json "$OUT"/sample.json "$OUT"/pkgs.txt "$OUT"/sample.log "$OUT"/sha.txt "$OUT"/runner.txt "$OUT"/skipped.txt "$OUT"/*.time "$OUT"/*.rc "$OUT"/gremlins.json "$OUT"/vxprove-gremlins.json "$OUT"/vxprove-gorgon.json "$OUT/pack/" 2>/dev/null || true
           for f in "$OUT"/*.log; do tail -n 40 "$f" >"$OUT/pack/$(basename "$f").tail"; done 2>/dev/null || true
           cp "$OUT/gorgon.1.log" "$OUT/pack/" 2>/dev/null || true
+          gzip -c "$OUT/gremlins.1.log" >"$OUT/pack/gremlins.1.log.gz" 2>/dev/null || true
           gzip -f "$OUT"/pack/*.json 2>/dev/null || true
       - if: always()
         uses: actions/upload-artifact@v4
