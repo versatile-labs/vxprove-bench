@@ -185,6 +185,20 @@ def mem_bytes(binary, pkgdir, n, focus, i, tag):
     return (0.0, float(t.group(1))) if t else None
 
 
+def bench_pair(pre, post, n, bench, runs=5):
+    vals = {"pre": [], "post": []}
+    for i in range(runs):
+        for side, (binary, d) in (("pre", pre), ("post", post)):
+            rc, out, _ = sh([binary, "-test.run", "^$", "-test.bench", "^%s$" % bench, "-test.benchtime", "%dx" % n], d)
+            ns = [float(m.group(1)) for m in re.finditer(r"([0-9.]+)\s+ns/op", out)]
+            if ns:
+                vals[side].append(sum(ns))
+    a, b = vals["pre"], vals["post"]
+    if not a or not b:
+        return None, a, b
+    return 1.0 - statistics.median(b) / statistics.median(a), a, b
+
+
 def spread_ratio(xs):
     if len(xs) < 2:
         return 0.0
