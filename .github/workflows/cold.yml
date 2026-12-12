@@ -33,7 +33,7 @@ jobs:
           - {name: uuid, repo: google/uuid, sha: 2d3c2a9cc518326daf99a383f07c4d3c44317e4d}
           - {name: golang-lru, repo: hashicorp/golang-lru, sha: d8515860cebc7b25ff2d29fada3f10a43611c28b}
           - {name: gin, repo: gin-gonic/gin, sha: 73726dc606796a025971fe451f0aa6f1b9b847f6}
-          - {name: frp, repo: fatedier/frp, sha: 5a499076f8e89fd98d1afe5749cff90d44db0b6f}
+          - {name: frp, repo: fatedier/frp, sha: 5a499076f8e89fd98d1afe5749cff90d44db0b6f, pat: './pkg/... ./client/... ./server/... ./cmd/...'}
     name: ${{ matrix.name }}
     env:
       GOWORK: 'off'
@@ -79,6 +79,7 @@ jobs:
           J: ${{ inputs.jobs }}
           OVER: ${{ inputs.oversub }}
           T: ${{ inputs.cap }}
+          PAT: ${{ matrix.pat || './...' }}
         run: |
           side() {
             name=$1; shift
@@ -89,11 +90,11 @@ jobs:
           }
           for set in default gorgon; do
             ops=""; [ "$set" = gorgon ] && ops="-operators $GORGON_SET"
-            side "$set-j1" "$BIN" -mutate -j 1 $ops -cache "" -o "$OUT/$set-j1.json" ./...
-            side "$set-j1b" "$BIN" -mutate -j 1 $ops -cache "" -o "$OUT/$set-j1b.json" ./...
-            side "$set-jn" "$BIN" -mutate -j "$J" $ops -cache "" -o "$OUT/$set-jn.json" ./...
-            side "$set-jnb" "$BIN" -mutate -j "$J" $ops -cache "" -o "$OUT/$set-jnb.json" ./...
-            [ "$OVER" = 0 ] || side "$set-jover" "$BIN" -mutate -j "$OVER" $ops -cache "" -o "$OUT/$set-jover.json" ./...
+            side "$set-j1" "$BIN" -mutate -j 1 $ops -cache "" -o "$OUT/$set-j1.json" $PAT
+            side "$set-j1b" "$BIN" -mutate -j 1 $ops -cache "" -o "$OUT/$set-j1b.json" $PAT
+            side "$set-jn" "$BIN" -mutate -j "$J" $ops -cache "" -o "$OUT/$set-jn.json" $PAT
+            side "$set-jnb" "$BIN" -mutate -j "$J" $ops -cache "" -o "$OUT/$set-jnb.json" $PAT
+            [ "$OVER" = 0 ] || side "$set-jover" "$BIN" -mutate -j "$OVER" $ops -cache "" -o "$OUT/$set-jover.json" $PAT
           done
       - if: steps.match.outputs.run == '1' && always()
         name: compare
