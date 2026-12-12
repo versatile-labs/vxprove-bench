@@ -1,4 +1,4 @@
-import concurrent.futures, csv, hashlib, json, os, re, shutil, subprocess, sys
+import concurrent.futures, csv, difflib, hashlib, json, os, re, shutil, subprocess, sys
 
 OUT, CORPUS, ART = sys.argv[1], sys.argv[2], sys.argv[3]
 WORKERS = int(os.environ.get("ARBITER_WORKERS", "4"))
@@ -76,42 +76,67 @@ def gorgon():
     return rows, jobs
 
 
+def gofmt(text):
+    p = subprocess.run(["gofmt"], input=text, capture_output=True, text=True)
+    return p.stdout if p.returncode == 0 else text
+
+
+def changes(original, mutated):
+    squash = lambda t: [re.sub(r"\s+", "", l) for l in gofmt(t).split("\n")]
+    a, b = squash(original), squash(mutated)
+    out = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag != "equal":
+            out.append((i1, tuple(a[i1:i2]), tuple(b[j1:j2])))
+    return tuple(out)
+
+
+OURS = {1: "killed", 2: "survived", 3: "untested", 4: "timeout", 5: "compile-error", 6: "skipped", 7: "errored"}
+
+
 def mutesting():
-    def parse(path):
-        out = {}
-        for line in open(path, errors="replace"):
-            m = re.match(r'^(PASS|FAIL|SKIP|UNKOWN)(?: exit code| exit)? "[^"]*/([^/"]+)\.(\d+)" with checksum ([0-9a-f]+)', line)
-            if not m:
-                m = re.match(r'^(UNKOWN) exit code for "[^"]*/([^/"]+)\.(\d+)" with checksum ([0-9a-f]+)', line)
-            if m:
-                out[(m.group(2), int(m.group(3)))] = (m.group(1), m.group(4))
-        return out
-    po, vo = parse(os.path.join(OUT, "uuid.gm.peer.out")), parse(os.path.join(OUT, "uuid.gm.vx.out"))
     peer = read_json(os.path.join(OUT, "uuid.gm.peer.json"))
-    src = {}
+    emit = os.path.join(OUT, "uuid.gm.emit")
+    originals = {}
+    entries = []
     for k, v in peer.items():
-        if isinstance(v, list):
-            for e in v:
-                m = re.search(r'"[^"]*/([^/"]+)\.(\d+)"', e["processOutput"])
-                if m:
-                    src[(m.group(1), int(m.group(2)))] = (e["mutator"]["mutatorName"], e["mutator"]["originalFilePath"], e["mutator"]["mutatedSourceCode"], e["mutator"]["originalStartLine"])
-    verdict = {"PASS": "killed", "FAIL": "survived", "SKIP": "skipped", "UNKOWN": "errored"}
+        if not isinstance(v, list):
+            continue
+        for e in v:
+            mu = e["mutator"]
+            originals.setdefault(os.path.basename(mu["originalFilePath"]), mu["originalSourceCode"])
+            entries.append(("killed" if k == "killed" else "survived", e))
+    ours = {}
+    with open(os.path.join(emit, "index.tsv")) as f:
+        for row in csv.reader(f, delimiter="\t"):
+            path = os.path.join(emit, "src", row[0])
+            if row[1] not in originals or not os.path.exists(path):
+                continue
+            with open(path) as g:
+                key = (row[1], changes(originals[row[1]], g.read()))
+            ours.setdefault(key, []).append((row[4], OURS.get(int(row[5]), "errored")))
     rows, jobs = [], []
-    for k, (pv, pc) in sorted(po.items()):
-        vv = vo.get(k)
-        ours = verdict[vv[0]] if vv else "absent"
-        if cls(verdict[pv]) == cls(ours):
+    for n, (pv, e) in enumerate(entries):
+        mu = e["mutator"]
+        base = os.path.basename(mu["originalFilePath"])
+        key = (base, changes(mu["originalSourceCode"], mu["mutatedSourceCode"]))
+        got = ours.get(key)
+        if not got:
+            where = tuple((c[0], c[1]) for c in key[1])
+            for k2, cand in ours.items():
+                if cand and k2[0] == base and tuple((c[0], c[1]) for c in k2[1]) == where:
+                    got = [x for x in cand if x[0] == mu["mutatorName"]] or cand
+                    break
+        mine = got.pop(0)[1] if got else "absent"
+        if (pv == "killed" and mine in ("killed", "timeout")) or (pv == "survived" and mine == "survived"):
             continue
-        s = src.get(k)
-        if not s:
-            continue
-        jid = "m%s.%d" % k
-        rows.append({"id": jid, "file": k[0], "line": s[3], "col": 0, "type": s[0], "peer": verdict[pv], "ours": ours, "source": ""})
+        jid = "m%d" % n
+        rows.append({"id": jid, "file": base, "line": mu["originalStartLine"], "col": 0, "type": mu["mutatorName"], "peer": pv, "ours": mine, "source": ""})
         path = os.path.join(ART, "src", jid + ".go")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
-            f.write(s[2])
-        jobs.append((jid, os.path.basename(s[1]), path))
+            f.write(mu["mutatedSourceCode"])
+        jobs.append((jid, base, path))
     return rows, jobs
 
 

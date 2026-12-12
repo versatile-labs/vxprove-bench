@@ -175,7 +175,7 @@ jobs:
           printf 'operators:\n  - all\noutputs:\n  - json:r.json\n' >g.yml
           mkdir -p "$OUT/uuid.gorgon.emit"; VXAUDIT_EMIT_DIR="$OUT/uuid.gorgon.emit" vxaudit gorgon -config g.yml . >"$OUT/uuid.gorgon.vx.out" 2>&1; cp r.json "$OUT/uuid.gorgon.vx.json"; clean
           go-mutesting ./... >"$OUT/uuid.gm.peer.out" 2>&1; cp report.json "$OUT/uuid.gm.peer.json"; clean
-          vxaudit go-mutesting ./... >"$OUT/uuid.gm.vx.out" 2>&1; cp report.json "$OUT/uuid.gm.vx.json"
+          mkdir -p "$OUT/uuid.gm.emit"; VXAUDIT_EMIT_DIR="$OUT/uuid.gm.emit" vxaudit go-mutesting ./... >"$OUT/uuid.gm.vx.out" 2>&1; cp report.json "$OUT/uuid.gm.vx.json"
       - name: diff
         run: python3 scripts/set_diff.py out | tee out/uuid-diff.txt
       - if: always()
@@ -219,3 +219,45 @@ jobs:
             arbiter/truth-table.txt
             arbiter/summary.txt
             arbiter/logs
+
+  cost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" out
+          gh release download "$(cat compat-tag)" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/vxaudit"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - name: measure
+        continue-on-error: true
+        run: |
+          set +e; OUT="$GITHUB_WORKSPACE/out"
+          one() {
+            name="$1"; dir="$2"; shift 2
+            for mode in false true; do
+              ( cd "$dir"; s=$(date +%s.%N); timeout 40m vxaudit -mutate -confirm-survivors=$mode -format json -o "$OUT/$name.$mode.json" "$@" >/dev/null 2>"$OUT/$name.$mode.err"; e=$(date +%s.%N)
+                python3 "$GITHUB_WORKSPACE/scripts/costline.py" "$OUT/$name.$mode.json" "$s" "$e" "$name" "$mode" >>"$OUT/cost.txt"
+              )
+            done
+          }
+          git init -q "$RUNNER_TEMP/uuid" && git -C "$RUNNER_TEMP/uuid" fetch -q --depth 1 https://github.com/google/uuid 2d3c2a9cc518326daf99a383f07c4d3c44317e4d && git -C "$RUNNER_TEMP/uuid" checkout -q FETCH_HEAD
+          git init -q "$RUNNER_TEMP/gin" && git -C "$RUNNER_TEMP/gin" fetch -q --depth 1 https://github.com/gin-gonic/gin eb4d4b5 && git -C "$RUNNER_TEMP/gin" checkout -q FETCH_HEAD
+          (cd "$RUNNER_TEMP/gin" && go mod download)
+          one uuid "$RUNNER_TEMP/uuid" ./...
+          one gin-binding "$RUNNER_TEMP/gin" ./binding/...
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cost
+          path: out
