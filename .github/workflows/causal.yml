@@ -6,10 +6,13 @@ on:
     inputs:
       tag:
         description: Release tag holding the vxprof binary
-        default: vxprof-causal-2
+        default: vxprof-causal-3
       cpu_time:
         description: Measure process CPU time (load-proof) instead of wall in causal
         default: '1'
+      hog:
+        description: Run a busy loop on every core while vxprof predicts
+        default: '0'
       cases:
         description: Regex over the case names (empty = all)
         default: ''
@@ -60,12 +63,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          gh release download "${{ inputs.tag || 'vxprof-causal-2' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          gh release download "${{ inputs.tag || 'vxprof-causal-3' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
           chmod +x "$RUNNER_TEMP/bin/vxprof"
       - name: evaluate
         run: |
           export VX="$RUNNER_TEMP/bin/vxprof"
           export VXCAUSAL_CPU="${{ inputs.cpu_time || '1' }}"
+          export VXCAUSAL_HOG="${{ inputs.hog || '0' }}"
           python3 -B "$GITHUB_WORKSPACE/bench/scripts/causal_eval.py" "${{ matrix.name }}"
       - if: always()
         uses: actions/upload-artifact@v4
@@ -86,10 +90,10 @@ jobs:
         run: |
           python3 - >>"$GITHUB_STEP_SUMMARY" <<'PY'
           import glob, json
-          print("| case | function | predicted % (direct) | predicted % (linear) | real % | ratio direct | ratio linear | verdict direct | method | touched | reason |")
-          print("|---|---|---|---|---|---|---|---|---|---|---|")
+          print("| case | valid | noise % | function | predicted % (direct) | predicted % (linear) | real % | ratio direct | ratio linear | verdict direct | method | touched | reason |")
+          print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
           for f in sorted(glob.glob("res/*/causal.result.json")):
               d = json.load(open(f))
               g = lambda k: "n/a" if d.get(k) is None else "%.2f" % d[k]
-              print("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (d.get("case"), d.get("function", ""), g("predicted_gain_pct"), g("predicted_linear_pct"), g("real_gain_pct"), g("ratio"), g("ratio_linear"), d.get("verdict") or d.get("error") or "", d.get("method", ""), ",".join(d.get("touched") or []), (d.get("reason") or "")[:80]))
+              print("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (d.get("case"), d.get("valid"), g("noise_pct"), d.get("function", ""), g("predicted_gain_pct"), g("predicted_linear_pct"), g("real_gain_pct"), g("ratio"), g("ratio_linear"), d.get("verdict") or d.get("error") or "", d.get("method", ""), ",".join(d.get("touched") or []), (d.get("reason") or "")[:80]))
           PY

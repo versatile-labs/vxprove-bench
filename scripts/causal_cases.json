@@ -112,5 +112,53 @@
   "pkg": ".",
   "bench": "BenchmarkARC_Rand",
   "only": "\\.replace$"
+ },
+ {
+  "name": "zap-sugar",
+  "repo": "uber-go/zap",
+  "post": "dca7c25204b05b0bb372c05542a06a0e8fc26bb7",
+  "pkg": ".",
+  "bench": "BenchmarkSugarSingleStrArg",
+  "only": "\\.sprint$"
+ },
+ {
+  "name": "fasthttp-unquote",
+  "repo": "valyala/fasthttp",
+  "post": "165a4c81aada474f8566a66a5d4c2dee35fee37e",
+  "pkg": ".",
+  "bench": "BenchmarkAppendUnquotedArgSlowPath",
+  "only": "\\.AppendUnquotedArg$"
+ },
+ {
+  "name": "prom-expfmt",
+  "repo": "prometheus/common",
+  "post": "1cf657a53c357e7ad4c34e997a29abec27e52463",
+  "pkg": "./expfmt",
+  "bench": "BenchmarkCreate",
+  "only": "\\.MetricFamilyToText$"
+ },
+ {
+  "name": "gotoml-regexp",
+  "repo": "pelletier/go-toml",
+  "post": "5b4e7e5dcc567bbc53b25ad81e06493ede66d301",
+  "pkg": "./benchmark",
+  "bench": "BenchmarkUnmarshalToml",
+  "only": "\\.parse"
+ },
+ {
+  "name": "testify-isempty",
+  "repo": "stretchr/testify",
+  "post": "acd15f60531b8cb26b566c9e8aa482dbf7a906df",
+  "pkg": "./assert",
+  "bench": "Benchmark_isEmpty",
+  "only": "\\.isEmptyValue$"
+ },
+ {
+  "name": "echo-jsondeser",
+  "repo": "labstack/echo",
+  "post": "cc07fa957464a7c288859083b3008ca970c68a6e",
+  "pkg": ".",
+  "bench": "BenchmarkJSONDeserialize",
+  "only": "\\.Deserialize$"
  }
 ]

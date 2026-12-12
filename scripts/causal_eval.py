@@ -3,6 +3,8 @@ import json, os, re, statistics, subprocess, sys, time
 
 os.environ["GOFLAGS"] = (os.environ.get("GOFLAGS", "") + " -vet=off").strip()
 SPEEDUP = 0.5
+MIN_GAIN = 3.0
+NOISE_MULT = 3.0
 CPU_FLAG = ["-cpu-time"] if os.environ.get("VXCAUSAL_CPU") == "1" else []
 TOLERANCE = 1.5
 UNITS = {"ns": 1e-9, "us": 1e-6, "µs": 1e-6, "ms": 1e-3, "s": 1.0, "m": 60.0, "h": 3600.0}
@@ -14,6 +16,7 @@ import (
 	"os"
 	"strconv"
 	"testing"
+	"time"
 )
 
 func TestVxCausalShim(t *testing.T) {
@@ -25,8 +28,22 @@ func TestVxCausalShim(t *testing.T) {
 	}()
 	n, _ := strconv.Atoi(os.Getenv("VXN"))
 	if n == 0 {
-		r := testing.Benchmark(%(bench)s)
-		fmt.Fprintf(os.Stderr, "VXN=%%d\\n", r.N)
+		k := 100
+		for {
+			flag.Set("test.benchtime", strconv.Itoa(k)+"x")
+			t0 := time.Now()
+			testing.Benchmark(%(bench)s)
+			e := time.Since(t0)
+			if e >= 100*time.Millisecond || k >= 100000000 {
+				n = int(float64(k) * float64(time.Second) / float64(e))
+				break
+			}
+			k *= 10
+		}
+		if n < 1 {
+			n = 1
+		}
+		fmt.Fprintf(os.Stderr, "VXN=%%d\\n", n)
 		return
 	}
 	flag.Set("test.benchtime", strconv.Itoa(n)+"x")
@@ -80,6 +97,22 @@ def direct_speedup(s_f):
     return min(0.95, max(0.02, s_f))
 
 
+HOG = []
+
+
+def start_hog():
+    if os.environ.get("VXCAUSAL_HOG") != "1":
+        return []
+    return [subprocess.Popen(["sh", "-c", "while :; do :; done"]) for _ in range(os.cpu_count() or 2)]
+
+
+def stop_hog(procs):
+    for p in procs:
+        p.kill()
+    for p in procs:
+        p.wait()
+
+
 def judge(pred, real):
     if pred is None or real is None:
         return "no-data"
@@ -129,18 +162,25 @@ def write_shim(root, case):
     return pkgdir
 
 
-def profile_cum(binary, pkgdir, n, focus, runs=5):
-    files = []
-    for i in range(runs):
-        p = os.path.join(pkgdir, ".vx%d.cpu" % i)
-        rc, _, err = sh([binary, "-test.run", "^TestVxCausalShim$", "-test.cpuprofile", p], pkgdir, {"VXN": str(n)})
-        if rc == 0 and os.path.exists(p):
-            files.append(p)
-    if not files:
-        return None, None
-    rc, out, _ = sh(["go", "tool", "pprof", "-top", "-cum", "-focus=" + focus, "-nodecount=3000", "-nodefraction=0", "-edgefraction=0", binary] + files, pkgdir)
+def run_cum(binary, pkgdir, n, focus, i, tag):
+    p = os.path.join(pkgdir, ".vx%s%d.cpu" % (tag, i))
+    rc, _, err = sh([binary, "-test.run", "^TestVxCausalShim$", "-test.cpuprofile", p], pkgdir, {"VXN": str(n)})
+    if rc or not os.path.exists(p):
+        return None
+    rc, out, _ = sh(["go", "tool", "pprof", "-top", "-cum", "-focus=" + focus, "-nodecount=3000", "-nodefraction=0", "-edgefraction=0", binary, p], pkgdir)
     total, rows = parse_top(out)
-    return total, (max(c for _, c in rows) if rows else None)
+    return max(c for _, c in rows) if rows else None
+
+
+def profile_pair(pre, post, n, focus, runs=7):
+    a, b = [], []
+    for i in range(runs):
+        for lst, (binary, d), tag in ((a, pre, "a"), (b, post, "b")):
+            v = run_cum(binary, d, n, focus, i, tag)
+            if v is not None:
+                lst.append(v)
+    med = lambda l: statistics.median(l) if l else None
+    return med(a), med(b), a, b
 
 
 def func_ranges(src):
@@ -210,18 +250,31 @@ def evaluate(case, vx, work):
     rc, _, _ = sh(["git", "-c", "user.email=bench@example.invalid", "-c", "user.name=bench", "commit", "-qm", "base with benchmarks"], wt)
     base_ref = git(wt, "rev-parse", "HEAD")
     sh(["go", "mod", "download"], root)
-    out = os.path.join(root, "real.json")
-    rc, so, err = sh([vx, "bench", "-C", root, "-keep-going", "-format", "json", "-o", out, "-against", base_ref, "-bench", "^%s$" % case["bench"], "-count", "7", "-processes", "3", "-benchtime", "200ms", case["pkg"]], root, timeout=1500)
-    res["bench_rc"] = rc
-    real = None
-    try:
-        d = json.load(open(out))
-        for v in d.get("verdicts") or []:
-            if "ns" in v.get("metric", "") and case["bench"] in v.get("test", ""):
-                real = -v["delta_pct"]
-                res["real"] = {"gain_pct": real, "base": v.get("base"), "now": v.get("now"), "p": v.get("p"), "improvement": v.get("improvement"), "regression": v.get("regression")}
-    except Exception as e:
-        res["real_error"] = str(e)[:200] + err[-200:]
+    def bench_gain(target, name):
+        o = os.path.join(root, name)
+        rc, so, err = sh([vx, "bench", "-C", target, "-keep-going", "-format", "json", "-o", o, "-against", base_ref, "-bench", "^%s$" % case["bench"], "-count", "7", "-processes", "3", "-benchtime", "200ms", case["pkg"]], target, timeout=1500)
+        rows = []
+        try:
+            for v in json.load(open(o)).get("verdicts") or []:
+                if "ns" in v.get("metric", "") and case["bench"] in v.get("test", "") and v.get("base") and v.get("now"):
+                    rows.append(v)
+        except Exception as e:
+            res["real_error_" + name] = str(e)[:200] + err[-200:]
+        if not rows:
+            return rc, None, None
+        base = sum(v["base"] for v in rows)
+        now = sum(v["now"] for v in rows)
+        return rc, 100.0 * (1.0 - now / base), {"gain_pct": 100.0 * (1.0 - now / base), "base": base, "now": now, "subs": len(rows), "p": [v.get("p") for v in rows], "improvement": [v.get("improvement") for v in rows]}
+
+    res["bench_rc"], real, info = bench_gain(root, "real.json")
+    if info:
+        res["real"] = info
+    rc, noise, _ = bench_gain(wt, "noise.json")
+    res["noise_pct"] = abs(noise) if noise is not None else None
+    floor = max(MIN_GAIN, NOISE_MULT * (res["noise_pct"] or 0.0))
+    res["valid"] = real is not None and real >= floor
+    res["noise_floor_pct"] = floor
+    HOG.extend(start_hog())
     pkgdir_post = write_shim(root, case)
     pkgdir_pre = write_shim(wt, case)
     bins = {}
@@ -241,9 +294,8 @@ def evaluate(case, vx, work):
         return res
     n = int(m.group(1))
     res["iterations"] = n
-    t_pre, c_pre = profile_cum(bins["pre"][0], bins["pre"][1], n, focus)
-    t_post, c_post = profile_cum(bins["post"][0], bins["post"][1], n, focus)
-    res["profile"] = {"total_pre_s": t_pre, "func_pre_s": c_pre, "total_post_s": t_post, "func_post_s": c_post}
+    c_pre, c_post, runs_pre, runs_post = profile_pair(bins["pre"], bins["post"], n, focus)
+    res["profile"] = {"func_pre_s": c_pre, "func_post_s": c_post, "runs_pre": runs_pre, "runs_post": runs_post}
     s_f = function_speedup(c_pre, c_post)
     res["function_speedup"] = s_f
     if c_pre is None or c_post is None:
@@ -254,13 +306,18 @@ def evaluate(case, vx, work):
         gain = None
         best = None
         try:
+            matching = []
             for r in json.load(open(cout)).get("causal") or []:
                 for e in r.get("effects") or []:
-                    if re.search(focus, e.get("func", "")) and (best is None or e["cpu_share_pct"] > best["cpu_share_pct"]):
-                        best = e
+                    if re.search(focus, e.get("func", "")):
+                        matching.append(e)
+                        if best is None or e["cpu_share_pct"] > best["cpu_share_pct"]:
+                            best = e
             if best is not None:
                 gain = best["predicted_gain_pct"]
-                res.setdefault("causal_effects", {})[name] = best
+                if best.get("method") == "amdahl":
+                    gain = min(100.0, sum(e["predicted_gain_pct"] for e in matching if e.get("method") == "amdahl"))
+                res.setdefault("causal_effects", {})[name] = dict(best, matched=[e["func"] for e in matching])
             else:
                 res.setdefault("reason", "no touched function is among the causal targets")
         except Exception as e:
@@ -281,8 +338,10 @@ def evaluate(case, vx, work):
     res["method"] = ((res.get("causal_effects") or {}).get("causal.direct.json") or {}).get("method")
     if real is None and "reason" not in res:
         res["reason"] = "real gain unavailable: the benchmark comparison had too few pairs"
-    res["verdict"] = judge(direct, real)
-    res["verdict_linear"] = judge(linear, real)
+    res["verdict"] = judge(direct, real) if res["valid"] else "invalid"
+    res["verdict_linear"] = judge(linear, real) if res["valid"] else "invalid"
+    if not res["valid"]:
+        res["reason"] = "real gain %s%% is not above the noise floor %.1f%%" % ("n/a" if real is None else "%.1f" % real, floor)
     return res
 
 
@@ -301,6 +360,8 @@ def main():
             res = evaluate(case, os.environ["VX"], work)
     except Exception as e:
         res = {"case": case["name"], "error": str(e)[:500]}
+    finally:
+        stop_hog(HOG)
     json.dump(res, open(os.path.join(out, "causal.result.json"), "w"), indent=1)
     print(json.dumps(res, indent=1))
 
