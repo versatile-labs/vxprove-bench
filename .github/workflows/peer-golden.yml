@@ -245,7 +245,7 @@ jobs:
           set +e; OUT="$GITHUB_WORKSPACE/out"
           one() {
             name="$1"; dir="$2"; shift 2
-            for mode in false true; do
+            for mode in false false true true; do
               ( cd "$dir"; s=$(date +%s.%N); timeout 40m vxaudit -mutate -cache= -confirm-survivors=$mode -format json -o "$OUT/$name.$mode.json" "$@" >/dev/null 2>"$OUT/$name.$mode.err"; e=$(date +%s.%N)
                 python3 "$GITHUB_WORKSPACE/scripts/costline.py" "$OUT/$name.$mode.json" "$s" "$e" "$name" "$mode" >>"$OUT/cost.txt"
               )
