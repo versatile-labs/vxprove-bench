@@ -76,8 +76,22 @@ def gorgon():
     return rows, jobs
 
 
+CANON = []
+
+
+def canon_bin():
+    if not CANON:
+        out = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "canon-bin")
+        d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "canon")
+        r = subprocess.run(["go", "build", "-o", out, "."], cwd=d, capture_output=True, text=True, env=dict(os.environ, GOWORK="off"))
+        CANON.append(out if r.returncode == 0 else "")
+    return CANON[0]
+
+
 def gofmt(text):
-    p = subprocess.run(["gofmt"], input=text, capture_output=True, text=True)
+    b = canon_bin()
+    cmd = [b] if b else ["gofmt"]
+    p = subprocess.run(cmd, input=text, capture_output=True, text=True)
     return p.stdout if p.returncode == 0 else text
 
 
