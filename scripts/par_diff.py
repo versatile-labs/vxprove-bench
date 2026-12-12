@@ -48,26 +48,27 @@ lines = ['## Parallel proof: %s' % CORPUS, '']
 bad = 0
 detail = {}
 for set_ in ('default', 'gorgon'):
-    j1, j1b = side(set_, 'j1'), side(set_, 'j1b')
-    if j1 is None or j1b is None:
+    j1, j1b, j1c = side(set_, 'j1'), side(set_, 'j1b'), side(set_, 'j1c')
+    if j1 is None or j1b is None or j1c is None:
         lines.append('%s: missing -j 1 sides' % set_)
         continue
-    keys_all = set(j1) | set(j1b)
-    stable = {k for k in keys_all if j1.get(k) == j1b.get(k)}
+    keys_all = set(j1) | set(j1b) | set(j1c)
+    stable = {k for k in keys_all if j1.get(k) == j1b.get(k) == j1c.get(k)}
     lines += ['### %s operators' % set_, '', '| side | mutants | diffs vs -j 1 (stable keys) | diffs on keys unstable at -j 1 | wall s | re-voted mutants | re-vote runs | re-vote ms |', '|---|---|---|---|---|---|---|---|',
               '| j1 | %d | 0 | 0 | %s | %d | %d | %d |' % ((len(j1), wall(set_ + '-j1')) + price(os.path.join(OUT, set_ + '-j1.json'))),
-              '| j1b | %d | %d | | %s | %d | %d | %d |' % ((len(j1b), len(keys_all - stable), wall(set_ + '-j1b')) + price(os.path.join(OUT, set_ + '-j1b.json')))]
-    for tag in ('jn', 'jnb', 'jover'):
+              '| j1b | %d | %d (unstable across 3 -j 1 runs) | | %s | %d | %d | %d |' % ((len(j1b), len(keys_all - stable), wall(set_ + '-j1b')) + price(os.path.join(OUT, set_ + '-j1b.json'))),
+              '| j1c | %d | | | %s | %d | %d | %d |' % ((len(j1c), wall(set_ + '-j1c')) + price(os.path.join(OUT, set_ + '-j1c.json')))]
+    for tag in ('jn', 'jauto', 'jover', 'jall'):
         s = side(set_, tag)
         if s is None:
             lines.append('| %s | missing | | | | | | |' % tag)
             continue
         keys = set(s) | keys_all
         hard = sorted(k for k in keys & stable if j1.get(k) != s.get(k)) + sorted(k for k in (keys - keys_all) if k not in j1)
-        soft = sorted(k for k in keys - stable if k in keys_all and s.get(k) not in (j1.get(k), j1b.get(k)))
+        soft = sorted(k for k in keys - stable if k in keys_all and s.get(k) not in (j1.get(k), j1b.get(k), j1c.get(k)))
         bad += len(hard)
         lines.append('| %s | %d | %d | %d | %s | %d | %d | %d |' % ((tag, len(s), len(hard), len(soft), wall(set_ + '-' + tag)) + price(os.path.join(OUT, '%s-%s.json' % (set_, tag)))))
-        detail['%s-%s' % (set_, tag)] = {'hard': [(k, j1.get(k), s.get(k)) for k in hard], 'soft': [(k, j1.get(k), j1b.get(k), s.get(k)) for k in soft],
+        detail['%s-%s' % (set_, tag)] = {'hard': [(k, j1.get(k), s.get(k)) for k in hard], 'soft': [(k, j1.get(k), j1b.get(k), j1c.get(k), s.get(k)) for k in soft], 'flippers_at_j1': {k: [j1.get(k), j1b.get(k), j1c.get(k)] for k in sorted(keys_all - stable)},
                                          'pairs': {'%s->%s' % kk: v for kk, v in pairs(j1, s, keys & stable).items()}}
     lines.append('')
 lines.append('hard diffs (both -j 1 runs agree, the parallel run differs): %d' % bad)

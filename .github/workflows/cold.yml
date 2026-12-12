@@ -92,9 +92,11 @@ jobs:
             ops=""; [ "$set" = gorgon ] && ops="-operators $GORGON_SET"
             side "$set-j1" "$BIN" -mutate -j 1 $ops -cache "" -o "$OUT/$set-j1.json" $PAT
             side "$set-j1b" "$BIN" -mutate -j 1 $ops -cache "" -o "$OUT/$set-j1b.json" $PAT
+            side "$set-j1c" "$BIN" -mutate -j 1 $ops -cache "" -o "$OUT/$set-j1c.json" $PAT
             side "$set-jn" "$BIN" -mutate -j "$J" $ops -cache "" -o "$OUT/$set-jn.json" $PAT
-            side "$set-jnb" "$BIN" -mutate -j "$J" $ops -cache "" -o "$OUT/$set-jnb.json" $PAT
+            side "$set-jauto" "$BIN" -mutate $ops -cache "" -o "$OUT/$set-jauto.json" $PAT
             [ "$OVER" = 0 ] || side "$set-jover" "$BIN" -mutate -j "$OVER" $ops -cache "" -o "$OUT/$set-jover.json" $PAT
+            side "$set-jall" "$BIN" -mutate -j "$J" -recheck all $ops -cache "" -o "$OUT/$set-jall.json" $PAT
           done
       - if: steps.match.outputs.run == '1' && always()
         name: compare
