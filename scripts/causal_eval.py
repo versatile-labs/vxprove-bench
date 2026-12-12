@@ -183,6 +183,20 @@ def profile_pair(pre, post, n, focus, runs=7):
     return med(a), med(b), a, b
 
 
+def bench_pair(pre, post, n, bench, runs=5):
+    vals = {"pre": [], "post": []}
+    for i in range(runs):
+        for side, (binary, d) in (("pre", pre), ("post", post)):
+            rc, out, _ = sh([binary, "-test.run", "^$", "-test.bench", "^%s$" % bench, "-test.benchtime", "%dx" % n], d)
+            ns = [float(m.group(1)) for m in re.finditer(r"([0-9.]+)\s+ns/op", out)]
+            if ns:
+                vals[side].append(sum(ns))
+    a, b = vals["pre"], vals["post"]
+    if not a or not b:
+        return None, a, b
+    return 1.0 - statistics.median(b) / statistics.median(a), a, b
+
+
 def func_ranges(src):
     lines = src.splitlines()
     out = []
@@ -246,6 +260,7 @@ def evaluate(case, vx, work):
     for d in (root, wt):
         if not os.path.exists(os.path.join(d, "go.mod")):
             sh(["go", "mod", "init", "github.com/" + case["repo"]], d)
+            sh(["go", "mod", "tidy"], d)
     git(wt, "add", "-A")
     rc, _, _ = sh(["git", "-c", "user.email=bench@example.invalid", "-c", "user.name=bench", "commit", "-qm", "base with benchmarks"], wt)
     base_ref = git(wt, "rev-parse", "HEAD")
@@ -296,6 +311,10 @@ def evaluate(case, vx, work):
     res["iterations"] = n
     c_pre, c_post, runs_pre, runs_post = profile_pair(bins["pre"], bins["post"], n, focus)
     res["profile"] = {"func_pre_s": c_pre, "func_post_s": c_post, "runs_pre": runs_pre, "runs_post": runs_post}
+    bsp, bpre, bpost = bench_pair(bins["pre"], bins["post"], n, case["bench"])
+    res["bench_speedup"] = bsp
+    res["bench_ns_pre"] = bpre
+    res["bench_ns_post"] = bpost
     s_f = function_speedup(c_pre, c_post)
     res["function_speedup"] = s_f
     if c_pre is None or c_post is None:
@@ -311,12 +330,12 @@ def evaluate(case, vx, work):
                 for e in r.get("effects") or []:
                     if re.search(focus, e.get("func", "")):
                         matching.append(e)
-                        if best is None or e["cpu_share_pct"] > best["cpu_share_pct"]:
+                        if best is None or e.get("cum_share_pct", e["cpu_share_pct"]) > best.get("cum_share_pct", best["cpu_share_pct"]):
                             best = e
             if best is not None:
                 gain = best["predicted_gain_pct"]
                 if best.get("method") == "amdahl":
-                    gain = min(100.0, sum(e["predicted_gain_pct"] for e in matching if e.get("method") == "amdahl"))
+                    gain = min(100.0, best.get("cum_amdahl_gain_pct", best["predicted_gain_pct"]))
                 res.setdefault("causal_effects", {})[name] = dict(best, matched=[e["func"] for e in matching])
             else:
                 res.setdefault("reason", "no touched function is among the causal targets")

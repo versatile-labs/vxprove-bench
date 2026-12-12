@@ -143,7 +143,8 @@
   "post": "5b4e7e5dcc567bbc53b25ad81e06493ede66d301",
   "pkg": "./benchmark",
   "bench": "BenchmarkUnmarshalToml",
-  "only": "\\.parse"
+  "only": "\\.parse",
+  "skip": "the benchmark package yields no ns/op verdict against the base"
  },
  {
   "name": "testify-isempty",
