@@ -6,7 +6,7 @@ on:
     inputs:
       tag:
         description: Release tag holding the vxprof binary
-        default: vxprof-causal-1
+        default: vxprof-causal-2
       cpu_time:
         description: Measure process CPU time (load-proof) instead of wall in causal
         default: '1'
@@ -60,7 +60,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          gh release download "${{ inputs.tag || 'vxprof-causal-1' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          gh release download "${{ inputs.tag || 'vxprof-causal-2' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
           chmod +x "$RUNNER_TEMP/bin/vxprof"
       - name: evaluate
         run: |
@@ -86,10 +86,10 @@ jobs:
         run: |
           python3 - >>"$GITHUB_STEP_SUMMARY" <<'PY'
           import glob, json
-          print("| case | function | predicted % (direct) | predicted % (linear) | real % | ratio direct | ratio linear | verdict direct | verdict linear |")
-          print("|---|---|---|---|---|---|---|---|---|")
+          print("| case | function | predicted % (direct) | predicted % (linear) | real % | ratio direct | ratio linear | verdict direct | method | touched | reason |")
+          print("|---|---|---|---|---|---|---|---|---|---|---|")
           for f in sorted(glob.glob("res/*/causal.result.json")):
               d = json.load(open(f))
               g = lambda k: "n/a" if d.get(k) is None else "%.2f" % d[k]
-              print("| %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (d.get("case"), d.get("function", ""), g("predicted_gain_pct"), g("predicted_linear_pct"), g("real_gain_pct"), g("ratio"), g("ratio_linear"), d.get("verdict") or d.get("error") or d.get("shim_failed", "")[:40], d.get("verdict_linear", "")))
+              print("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (d.get("case"), d.get("function", ""), g("predicted_gain_pct"), g("predicted_linear_pct"), g("real_gain_pct"), g("ratio"), g("ratio_linear"), d.get("verdict") or d.get("error") or "", d.get("method", ""), ",".join(d.get("touched") or []), (d.get("reason") or "")[:80]))
           PY

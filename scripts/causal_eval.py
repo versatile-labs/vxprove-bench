@@ -9,11 +9,11 @@ UNITS = {"ns": 1e-9, "us": 1e-6, "µs": 1e-6, "ms": 1e-3, "s": 1.0, "m": 60.0, "
 SHIM = """package %(pkg)s
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"strconv"
 	"testing"
-	"time"
 )
 
 func TestVxCausalShim(t *testing.T) {
@@ -25,19 +25,12 @@ func TestVxCausalShim(t *testing.T) {
 	}()
 	n, _ := strconv.Atoi(os.Getenv("VXN"))
 	if n == 0 {
-		n = 1
-		for {
-			s := time.Now()
-			%(bench)s(&testing.B{N: n})
-			d := time.Since(s)
-			if d > 100*time.Millisecond || n >= 1<<30 {
-				fmt.Fprintf(os.Stderr, "VXN=%%d\\n", int(float64(n)*float64(time.Second)/float64(d)))
-				return
-			}
-			n *= 4
-		}
+		r := testing.Benchmark(%(bench)s)
+		fmt.Fprintf(os.Stderr, "VXN=%%d\\n", r.N)
+		return
 	}
-	%(bench)s(&testing.B{N: n})
+	flag.Set("test.benchtime", strconv.Itoa(n)+"x")
+	testing.Benchmark(%(bench)s)
 }
 """
 
@@ -136,7 +129,7 @@ def write_shim(root, case):
     return pkgdir
 
 
-def profile_cum(binary, pkgdir, n, only, runs=5):
+def profile_cum(binary, pkgdir, n, focus, runs=5):
     files = []
     for i in range(runs):
         p = os.path.join(pkgdir, ".vx%d.cpu" % i)
@@ -145,9 +138,48 @@ def profile_cum(binary, pkgdir, n, only, runs=5):
             files.append(p)
     if not files:
         return None, None
-    rc, out, _ = sh(["go", "tool", "pprof", "-top", "-cum", "-nodecount=3000", "-nodefraction=0", "-edgefraction=0", binary] + files, pkgdir)
+    rc, out, _ = sh(["go", "tool", "pprof", "-top", "-cum", "-focus=" + focus, "-nodecount=3000", "-nodefraction=0", "-edgefraction=0", binary] + files, pkgdir)
     total, rows = parse_top(out)
-    return total, cum_of(rows, only)
+    return total, (max(c for _, c in rows) if rows else None)
+
+
+def func_ranges(src):
+    lines = src.splitlines()
+    out = []
+    i = 0
+    while i < len(lines):
+        m = re.match(r"func\s+(?:\([^)]*\)\s*)?(\w+)", lines[i])
+        if m:
+            j = i
+            if not lines[i].rstrip().endswith("}"):
+                j = i + 1
+                while j < len(lines) and lines[j] != "}":
+                    j += 1
+            out.append((m.group(1), i + 1, j + 1))
+            i = j
+        i += 1
+    return out
+
+
+def touched_functions(root, pre, post):
+    names = set()
+    files = [f for f in git(root, "diff", "--name-only", pre, post).splitlines() if f.endswith(".go") and not f.endswith("_test.go")]
+    for f in files:
+        rc, d, _ = sh(["git", "diff", "-U0", pre, post, "--", f], root)
+        old = func_ranges(sh(["git", "show", pre + ":" + f], root)[1])
+        new = func_ranges(sh(["git", "show", post + ":" + f], root)[1])
+        for m in re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", d, re.M):
+            a, b = int(m.group(1)), int(m.group(2) or 1)
+            c, e = int(m.group(3)), int(m.group(4) or 1)
+            for ranges, lo, n in ((old, a, b), (new, c, e)):
+                for name, s0, s1 in ranges:
+                    if s0 <= lo + max(n, 1) - 1 and lo <= s1:
+                        names.add(name)
+    return sorted(names)
+
+
+def focus_regex(names):
+    return r"\.(" + "|".join(re.escape(n) for n in names) + r")(\.func[0-9]+(\.[0-9]+)*)?$"
 
 
 def evaluate(case, vx, work):
@@ -160,6 +192,11 @@ def evaluate(case, vx, work):
     post = git(root, "rev-parse", "HEAD")
     pre = git(root, "rev-parse", "HEAD~1")
     res["pre"] = pre
+    names = touched_functions(root, pre, post)
+    if not names:
+        names = [re.sub(r"\\|\$", "", case["only"]).lstrip(".")]
+    res["touched"] = names
+    focus = focus_regex(names)
     changed = [f for f in git(root, "diff", "--name-only", pre, post).splitlines() if f.endswith("_test.go")]
     git(root, "branch", "vxbase", pre)
     wt = os.path.join(work, case["name"] + "-base")
@@ -193,30 +230,39 @@ def evaluate(case, vx, work):
         rc, _, err = sh(["go", "test", "-c", "-o", b, "."], d)
         if rc:
             res["build_error_" + side] = err[-300:]
+            res["reason"] = "test binary does not build on the %s side" % side
             return res
         bins[side] = (b, d)
     rc, _, err = sh([bins["pre"][0], "-test.run", "^TestVxCausalShim$"], pkgdir_pre)
     m = re.search(r"VXN=(\d+)", err)
     if not m:
         res["shim_failed"] = err[-300:]
+        res["reason"] = "benchmark shim failed to run the benchmark"
         return res
     n = int(m.group(1))
     res["iterations"] = n
-    t_pre, c_pre = profile_cum(bins["pre"][0], bins["pre"][1], n, case["only"])
-    t_post, c_post = profile_cum(bins["post"][0], bins["post"][1], n, case["only"])
+    t_pre, c_pre = profile_cum(bins["pre"][0], bins["pre"][1], n, focus)
+    t_post, c_post = profile_cum(bins["post"][0], bins["post"][1], n, focus)
     res["profile"] = {"total_pre_s": t_pre, "func_pre_s": c_pre, "total_post_s": t_post, "func_post_s": c_post}
     s_f = function_speedup(c_pre, c_post)
     res["function_speedup"] = s_f
+    if c_pre is None or c_post is None:
+        res["reason"] = "touched functions %s absent from the %s profile" % (names, "pre" if c_pre is None else "post")
     def causal_gain(speedup, name):
         cout = os.path.join(root, name)
-        rc, _, err = sh([vx, "causal", "-C", wt, "-run", "^TestVxCausalShim$", "-targets", "6"] + CPU_FLAG + ["-speedup", "%.4f" % speedup, "-format", "json", "-o", cout, case["pkg"]], wt, {"VXN": str(n)}, 1500)
+        rc, _, err = sh([vx, "causal", "-C", wt, "-run", "^TestVxCausalShim$", "-targets", "8"] + CPU_FLAG + ["-speedup", "%.4f" % speedup, "-format", "json", "-o", cout, case["pkg"]], wt, {"VXN": str(n)}, 1500)
         gain = None
+        best = None
         try:
             for r in json.load(open(cout)).get("causal") or []:
                 for e in r.get("effects") or []:
-                    if re.search(case["only"], e.get("func", "")):
-                        gain = e["predicted_gain_pct"]
-                        res.setdefault("causal_effects", {})[name] = e
+                    if re.search(focus, e.get("func", "")) and (best is None or e["cpu_share_pct"] > best["cpu_share_pct"]):
+                        best = e
+            if best is not None:
+                gain = best["predicted_gain_pct"]
+                res.setdefault("causal_effects", {})[name] = best
+            else:
+                res.setdefault("reason", "no touched function is among the causal targets")
         except Exception as e:
             res["causal_error_" + name] = str(e)[:200] + err[-200:]
         return gain
@@ -232,6 +278,9 @@ def evaluate(case, vx, work):
     res["real_gain_pct"] = real
     res["ratio"] = (direct / real) if direct is not None and real else None
     res["ratio_linear"] = (linear / real) if linear is not None and real else None
+    res["method"] = ((res.get("causal_effects") or {}).get("causal.direct.json") or {}).get("method")
+    if real is None and "reason" not in res:
+        res["reason"] = "real gain unavailable: the benchmark comparison had too few pairs"
     res["verdict"] = judge(direct, real)
     res["verdict_linear"] = judge(linear, real)
     return res
@@ -246,7 +295,10 @@ def main():
     work = os.environ.get("RUNNER_TEMP", "/tmp") + "/causal-work"
     os.makedirs(work, exist_ok=True)
     try:
-        res = evaluate(case, os.environ["VX"], work)
+        if case.get("skip"):
+            res = {"case": case["name"], "repo": case["repo"], "reason": case["skip"], "verdict": "skipped"}
+        else:
+            res = evaluate(case, os.environ["VX"], work)
     except Exception as e:
         res = {"case": case["name"], "error": str(e)[:500]}
     json.dump(res, open(os.path.join(out, "causal.result.json"), "w"), indent=1)
