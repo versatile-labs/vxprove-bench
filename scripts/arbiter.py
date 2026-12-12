@@ -175,6 +175,20 @@ def main():
         except Exception as e:
             print("skip", fn.__name__, e)
     done = {}
+    known = os.environ.get("ARBITER_KNOWN_TRUTH")
+    if known:
+        memo = {}
+        for path in known.split(","):
+            with open(path) as f:
+                for r in csv.DictReader(f, delimiter="\t"):
+                    if r["truth"] not in ("no-source", ""):
+                        memo[(r["id"][0], r["file"], r["type"], "%s:%s" % (r["line"], r["col"]) if r["id"][0] == "g" else r["id"])] = (r["truth"], r["runs"])
+        for r in rows:
+            k = (r["id"][0], r["file"], r["type"], "%s:%s" % (r["line"], r["col"]) if r["id"][0] == "g" else r["id"])
+            if k in memo:
+                done[r["id"]] = memo[k]
+        jobs = [j for j in jobs if j[0] not in done]
+        print("known truth for", len(done), "rows; judging", len(jobs))
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as ex:
         for jid, truth, runs in ex.map(judge, jobs):
             done[jid] = (truth, runs)
