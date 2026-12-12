@@ -82,13 +82,25 @@ def gofmt(text):
 
 
 def changes(original, mutated):
-    squash = lambda t: [re.sub(r"\s+", "", l) for l in gofmt(t).split("\n")]
-    a, b = squash(original), squash(mutated)
+    flat = lambda l: re.sub(r"\s+", "", l)
+    a, b = gofmt(original).split("\n"), gofmt(mutated).split("\n")
     out = []
-    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-        if tag != "equal":
-            out.append((i1, tuple(a[i1:i2]), tuple(b[j1:j2])))
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, [flat(x) for x in a], [flat(x) for x in b], autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        gone = tuple(flat(x) for x in a[i1:i2] if flat(x) and not flat(x).startswith("//"))
+        came = tuple(flat(x) for x in b[j1:j2] if flat(x) and not flat(x).startswith("//"))
+        if not gone and not came:
+            continue
+        out.append((i1, gone, came))
     return tuple(out)
+
+
+REMOVALS = ("statement/remove", "branch/if", "branch/case", "branch/else", "loop/")
+
+
+def removal(key):
+    return tuple((c[0], c[1]) for c in key)
 
 
 OURS = {1: "killed", 2: "survived", 3: "untested", 4: "timeout", 5: "compile-error", 6: "skipped", 7: "errored"}
@@ -114,20 +126,19 @@ def mutesting():
                 continue
             with open(path) as g:
                 key = (row[1], changes(originals[row[1]], g.read()))
-            ours.setdefault(key, []).append((row[4], OURS.get(int(row[5]), "errored")))
+            verdict = (row[4], OURS.get(int(row[5]), "errored"))
+            ours.setdefault(key, []).append(verdict)
+            if row[4].startswith(REMOVALS):
+                ours.setdefault((key[0], removal(key[1])), []).append(verdict)
     rows, jobs = [], []
     for n, (pv, e) in enumerate(entries):
         mu = e["mutator"]
         base = os.path.basename(mu["originalFilePath"])
         key = (base, changes(mu["originalSourceCode"], mu["mutatedSourceCode"]))
         got = ours.get(key)
-        if not got:
-            where = tuple((c[0], c[1]) for c in key[1])
-            for k2, cand in ours.items():
-                if cand and k2[0] == base and tuple((c[0], c[1]) for c in k2[1]) == where:
-                    got = [x for x in cand if x[0] == mu["mutatorName"]] or cand
-                    break
-        mine = got.pop(0)[1] if got else "absent"
+        if not got and mu["mutatorName"].startswith(REMOVALS):
+            got = ours.get((base, removal(key[1])))
+        mine = got.pop(0)[1] if got else "no-emitted-source"
         if (pv == "killed" and mine in ("killed", "timeout")) or (pv == "survived" and mine == "survived"):
             continue
         jid = "m%d" % n
