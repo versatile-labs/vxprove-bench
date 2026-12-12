@@ -174,12 +174,18 @@ jobs:
         run: |
           set +e; OUT="$GITHUB_WORKSPACE/out"; cd "$RUNNER_TEMP/uuid"
           printf 'operators:\n  - all\noutputs:\n  - json:r.json\n' >g.yml
+          tm() { n="$1"; shift; /usr/bin/time -f "$n wall=%e user=%U sys=%S rss_kb=%M" -a -o "$OUT/uuid.cost.txt" "$@"; }
           clean() { git checkout -q -f . && git clean -qfdx -e go.sum -e g.yml; }
-          gorgon -config g.yml . >"$OUT/uuid.gorgon.peer.out" 2>&1; cp r.json "$OUT/uuid.gorgon.peer.json"; clean
+          tm peer-gorgon gorgon -config g.yml . >"$OUT/uuid.gorgon.peer.out" 2>&1; cp r.json "$OUT/uuid.gorgon.peer.json"; clean
           printf 'operators:\n  - all\noutputs:\n  - json:r.json\n' >g.yml
-          mkdir -p "$OUT/uuid.gorgon.emit"; VXAUDIT_EMIT_DIR="$OUT/uuid.gorgon.emit" vxaudit gorgon -config g.yml . >"$OUT/uuid.gorgon.vx.out" 2>&1; cp r.json "$OUT/uuid.gorgon.vx.json"; clean
-          go-mutesting ./... >"$OUT/uuid.gm.peer.out" 2>&1; cp report.json "$OUT/uuid.gm.peer.json"; clean
-          mkdir -p "$OUT/uuid.gm.emit"; VXAUDIT_EMIT_DIR="$OUT/uuid.gm.emit" vxaudit go-mutesting ./... >"$OUT/uuid.gm.vx.out" 2>&1; cp report.json "$OUT/uuid.gm.vx.json"
+          mkdir -p "$OUT/uuid.gorgon.emit"; VXAUDIT_EMIT_DIR="$OUT/uuid.gorgon.emit" tm vx-gorgon vxaudit gorgon -config g.yml . >"$OUT/uuid.gorgon.vx.out" 2>&1; cp r.json "$OUT/uuid.gorgon.vx.json"; clean
+          tm peer-gomutesting go-mutesting ./... >"$OUT/uuid.gm.peer.out" 2>&1; cp report.json "$OUT/uuid.gm.peer.json"; clean
+          mkdir -p "$OUT/uuid.gm.emit"; VXAUDIT_EMIT_DIR="$OUT/uuid.gm.emit" tm vx-gomutesting vxaudit go-mutesting ./... >"$OUT/uuid.gm.vx.out" 2>&1; cp report.json "$OUT/uuid.gm.vx.json"
+      - name: counters
+        run: |
+          set +e; cd "$RUNNER_TEMP/uuid"; git checkout -q -f . ; git clean -qfdx -e go.sum
+          vxaudit -mutate -cache= -verdict votes -verify-standalone -confirm-survivors -format json -o "$GITHUB_WORKSPACE/out/uuid.native.json" ./... >/dev/null 2>&1
+          python3 -c "import json,sys;d=json.load(open('$GITHUB_WORKSPACE/out/uuid.native.json'));m=d.get('mutation',d);print('standalone_judged',sum(p.get('standalone_judged',0) for p in m['packages']),'survivors_rerun',sum(p.get('survivors_rerun',0) for p in m['packages']))" | tee -a "$GITHUB_WORKSPACE/out/uuid.cost.txt"
       - name: diff
         run: python3 scripts/set_diff.py out | tee out/uuid-diff.txt
       - if: always()
