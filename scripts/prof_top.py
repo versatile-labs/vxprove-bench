@@ -121,14 +121,23 @@ def phase_stable():
 
 
 def phase_cpuwall():
-    res = {"corpus": NAME, "vx": [], "native": []}
+    res = {"corpus": NAME, "vx": [], "native": [], "native_pkgs": [], "vx_timings": []}
     w.run([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", os.devnull] + PK, 3000)
     for _ in range(3):
-        res["vx"].append(w.tm([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", os.devnull] + PK)["wall"])
+        out = os.path.join(OUT, "cpu_vx.json")
+        res["vx"].append(w.tm([VX, "tests", "-j", "1", "-runs", "1", "-format", "json", "-o", out] + PK)["wall"])
+        try:
+            res["vx_timings"].append(json.load(open(out)).get("timings"))
+        except Exception:
+            res["vx_timings"].append(None)
         t = 0.0
+        per = {}
         for imp in PK:
-            t += w.tm(["go", "test", "-vet=off", "-count=1", "-run", "^Test", "-cpuprofile", os.path.join(OUT, "c.cpu"), imp])["wall"]
+            d = w.tm(["go", "test", "-vet=off", "-count=1", "-run", "^Test", "-cpuprofile", os.path.join(OUT, "c.cpu"), imp])["wall"]
+            per[imp] = d
+            t += d
         res["native"].append(t)
+        res["native_pkgs"].append(per)
     res["vx_med"], res["native_med"] = statistics.median(res["vx"]), statistics.median(res["native"])
     return res
 
