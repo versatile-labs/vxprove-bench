@@ -140,3 +140,46 @@ jobs:
         with:
           name: golden
           path: out
+  uuid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" out
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/aclfe/gorgon/cmd/gorgon@a31d40605c1c63a6beb48a41fc2f15e6969ce41e
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@48d0401f00fbfb9502adc2c5138497ad8ccfafb9
+          gh release download "$(cat compat-tag)" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/vxaudit"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - name: corpus
+        run: |
+          git init -q "$RUNNER_TEMP/uuid" && cd "$RUNNER_TEMP/uuid"
+          git fetch -q --depth 1 https://github.com/google/uuid 2d3c2a9cc518326daf99a383f07c4d3c44317e4d && git checkout -q FETCH_HEAD
+          go mod download; go test -count=1 ./... >/dev/null 2>&1 || true
+      - name: sets
+        run: |
+          set +e; OUT="$GITHUB_WORKSPACE/out"; cd "$RUNNER_TEMP/uuid"
+          printf 'operators:\n  - all\noutputs:\n  - json:r.json\n' >g.yml
+          clean() { git checkout -q -f . && git clean -qfdx -e go.sum -e g.yml; }
+          gorgon -config g.yml . >"$OUT/uuid.gorgon.peer.out" 2>&1; cp r.json "$OUT/uuid.gorgon.peer.json"; clean
+          printf 'operators:\n  - all\noutputs:\n  - json:r.json\n' >g.yml
+          vxaudit gorgon -config g.yml . >"$OUT/uuid.gorgon.vx.out" 2>&1; cp r.json "$OUT/uuid.gorgon.vx.json"; clean
+          go-mutesting ./... >"$OUT/uuid.gm.peer.out" 2>&1; cp report.json "$OUT/uuid.gm.peer.json"; clean
+          vxaudit go-mutesting ./... >"$OUT/uuid.gm.vx.out" 2>&1; cp report.json "$OUT/uuid.gm.vx.json"
+      - name: diff
+        run: python3 scripts/set_diff.py out | tee out/uuid-diff.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uuid
+          path: out
