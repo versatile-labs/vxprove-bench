@@ -3,13 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: all or cost
+        description: all, uuid or cost
         default: all
 permissions:
   contents: read
 jobs:
   golden:
-    if: github.event.inputs.only != 'cost'
+    if: github.event.inputs.only != 'cost' && github.event.inputs.only != 'uuid'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -226,6 +226,7 @@ jobs:
             arbiter/logs
 
   cost:
+    if: github.event.inputs.only != 'uuid'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
