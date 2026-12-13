@@ -16,6 +16,9 @@ on:
         default: binaries
       depth:
         default: '400'
+      vx:
+        description: 'off, on or both: replay with vxtest and a warm result cache restored between commits'
+        default: 'off'
 permissions:
   contents: read
 jobs:
@@ -28,6 +31,12 @@ jobs:
         run: |
           all='[{"name":"uuid","repo":"google/uuid","sha":"2d3c2a9cc518326daf99a383f07c4d3c44317e4d","commits":"50"},{"name":"cobra","repo":"spf13/cobra","sha":"adbc8813901bba65827259daa8e22ff94ec1f30e","commits":"50"},{"name":"zap","repo":"uber-go/zap","sha":"4892335e05f14bce8a98a69a577fcf3844a42623","commits":"50"},{"name":"gin","repo":"gin-gonic/gin","sha":"73726dc606796a025971fe451f0aa6f1b9b847f6","commits":"50"},{"name":"frp","repo":"fatedier/frp","sha":"5a499076f8e89fd98d1afe5749cff90d44db0b6f","commits":"25"}]'
           m=$(echo "$all" | jq -c --arg n "${{ inputs.names }}" '($n | split(",")) as $l | [.[] | select(.name as $x | $l | index($x))]')
+          case "${{ inputs.vx }}" in
+            both) modes='["off","on"]';;
+            on) modes='["on"]';;
+            *) modes='["off"]';;
+          esac
+          m=$(echo "$m" | jq -c --argjson modes "$modes" '[.[] as $r | $modes[] as $v | $r + {vx: $v}]')
           echo "matrix=$m" >>"$GITHUB_OUTPUT"
   replay:
     needs: plan
@@ -35,9 +44,10 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    name: ci ${{ matrix.name }}
+    name: ci ${{ matrix.name }} vx-${{ matrix.vx }}
     env:
       GOWORK: 'off'
       GOTOOLCHAIN: auto
@@ -53,6 +63,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
           gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/bin"
+          if [ "${{ matrix.vx }}" = on ]; then gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxtest -D "$RUNNER_TEMP/bin"; fi
           gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxlint -D "$RUNNER_TEMP/bin" || echo "no vxlint asset, vet falls back to go vet"
           chmod +x "$RUNNER_TEMP/bin/"*
           echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
@@ -63,10 +74,16 @@ jobs:
           git fetch -q --depth "${{ inputs.depth }}" "https://github.com/${{ matrix.repo }}" "${{ matrix.sha }}" && git checkout -q FETCH_HEAD
           go mod download
           go test -count=1 ./... >"$OUT/warmup.log" 2>&1 || echo "warm-up had failing tests; failing tests are compared between parent and commit" | tee -a "$OUT/runner.txt"
+          if [ "${{ matrix.vx }}" = on ]; then
+            vxtest -cache "$RUNNER_TEMP/vxcache" -all ./... >"$OUT/vxseed.log" 2>&1 || echo "vxtest seeding had failing tests" | tee -a "$OUT/runner.txt"
+            ls "$RUNNER_TEMP/vxcache" | wc -l | sed 's/^/vxtest cache entries after seeding: /' | tee -a "$OUT/runner.txt"
+          fi
       - name: replay
         working-directory: ${{ runner.temp }}/corpus
         run: |
-          timeout 19000 vxaudit ci -replay "${{ matrix.commits }}" -runs "${{ inputs.runs }}" -map-every "${{ inputs.map_every }}" -runner "${{ inputs.runner }}" -forced -measure-out "$OUT/ci.json" ./... >"$OUT/ci.md" 2>"$OUT/ci.log" || echo "replay failed" | tee -a "$OUT/runner.txt"
+          vxflags=(); forced=(-forced)
+          if [ "${{ matrix.vx }}" = on ]; then vxflags=(-vxtest-cache "$RUNNER_TEMP/vxcache" -vxtest "$RUNNER_TEMP/bin/vxtest"); forced=(); fi
+          timeout 19000 vxaudit ci -replay "${{ matrix.commits }}" -runs "${{ inputs.runs }}" -map-every "${{ inputs.map_every }}" -runner "${{ inputs.runner }}" "${vxflags[@]}" "${forced[@]}" -measure-out "$OUT/ci.json" ./... >"$OUT/ci.md" 2>"$OUT/ci.log" || echo "replay failed" | tee -a "$OUT/runner.txt"
           sed "s/^### .*: /### ${{ matrix.name }}: /" "$OUT/ci.md" | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: gate
         shell: bash
@@ -80,9 +97,13 @@ jobs:
                forced_unseen: ([$ok[] | (.forced_unseen_failures // []) | length] | add // 0),
                forced_measured: ([$ok[] | select((.forced_ms // []) | length > 0)] | length)}' "$OUT/ci.json" >"$OUT/gate.json"
           tee -a "$GITHUB_STEP_SUMMARY" <"$OUT/gate.json"
-          jq -e '.measured >= 20 and .forced_measured == .measured and .misses == 0 and .unseen == 0 and .forced_misses == 0 and .forced_unseen == 0' "$OUT/gate.json" >/dev/null
+          if [ "${{ matrix.vx }}" = on ]; then
+            jq -e '.measured >= 20 and .misses == 0 and .unseen == 0' "$OUT/gate.json" >/dev/null
+          else
+            jq -e '.measured >= 20 and .forced_measured == .measured and .misses == 0 and .unseen == 0 and .forced_misses == 0 and .forced_unseen == 0' "$OUT/gate.json" >/dev/null
+          fi
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ci-${{ matrix.name }}
+          name: ci-${{ matrix.name }}-vx-${{ matrix.vx }}
           path: out
