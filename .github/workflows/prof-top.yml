@@ -52,6 +52,7 @@ jobs:
       GOWORK: 'off'
       GOTOOLCHAIN: auto
       OUT: ${{ github.workspace }}/out
+      VXPROF_STABLE_SERIES: '1'
     steps:
       - name: match
         id: match
