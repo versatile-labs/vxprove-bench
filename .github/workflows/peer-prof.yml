@@ -1,0 +1,79 @@
+name: peer-prof
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the vxprof binary
+        required: true
+      phases:
+        description: Comma list of bench, leaks, pgo, trace
+        default: 'bench,leaks,pgo,trace'
+      reps:
+        description: Alternating repetitions of each timed pair
+        default: '5'
+permissions:
+  contents: read
+jobs:
+  peer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+      PHASES: ${{ inputs.phases }}
+      REPS: ${{ inputs.reps }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: bench
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/vxprof"
+          GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/perf/cmd/benchstat@latest
+          test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - name: corpora
+        run: |
+          C="$RUNNER_TEMP/corpus"
+          mkdir -p "$C"
+          git config --global user.name peer
+          git config --global user.email peer@example.invalid
+          fetch() {
+            git init -q "$1" && git -C "$1" fetch -q --depth "$3" "https://github.com/$2" "$4" && git -C "$1" checkout -q FETCH_HEAD
+          }
+          B=f9bd00a6b7939b941fde3fdd239367f4a7d6b137
+          fetch "$C/gin" gin-gonic/gin 1 73726dc606796a025971fe451f0aa6f1b9b847f6
+          fetch "$C/fzf" junegunn/fzf 1 6307f4dd36e7dcc942df3e51749c198259a2c9c7
+          fetch "$C/gin-real" gin-gonic/gin 2 $B
+          cd "$C/gin-real"
+          git checkout -q $B^
+          git checkout -q $B -- context_test.go
+          git commit -q -m "base with head tests"
+          git checkout -q $B -- .
+          git commit -q --allow-empty -m "head"
+          cp -r "$C/gin" "$C/gin-pgo"
+          cd "$C/gin-pgo"
+          mkdir pgomain
+          printf 'package main\n\nfunc main() {}\n' >pgomain/main.go
+          git add pgomain && git commit -q -m "stub main"
+          cp -r "$GITHUB_WORKSPACE/bench/scripts/peer/fixtures/leakfix" "$C/leakfix"
+          for d in gin fzf gin-real gin-pgo; do (cd "$C/$d" && go mod download); done
+      - name: measure
+        env:
+          VX: ${{ runner.temp }}/bin/vxprof
+        run: bash "$GITHUB_WORKSPACE/bench/scripts/peer/peer_prof.sh"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: peer-${{ github.run_id }}
+          path: out
+          retention-days: 30
