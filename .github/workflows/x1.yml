@@ -1,0 +1,27 @@
+name: x1
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - id: ci
+        uses: ./action
+        with:
+          version: vxaudit-ci-v1
+          args: -fail-under 0.5
+          refresh-map: 'false'
