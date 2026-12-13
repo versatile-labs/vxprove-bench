@@ -151,6 +151,13 @@ jobs:
             done
           }
           mon &
+          rss() {
+            while :; do
+              { echo "$(date -u +%T)"; ps -eo rss,pid,comm --sort=-rss | head -8; } >>"$OUT/rss.$SIDE.log"
+              sleep 10
+            done
+          }
+          rss &
           BUDGET=${{ inputs.budget_s }}
           PKGS=$(tr '\n' ' ' <pkgs.txt)
           side() {
@@ -181,11 +188,20 @@ jobs:
               side gremlins 1 960 timeout -s INT --kill-after=60 900 gremlins unleash --output "$OUT/gremlins.json" $PKGS ;;
             gorgon)
               start=$(date +%s); : >"$OUT/gorgon.1.log"; rc=0
+              CAPMAX=$(( $(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo) - 1536 ))
+              CAPPED=""
+              if command -v systemd-run >/dev/null && sudo -n true 2>/dev/null; then
+                CAPPED="sudo systemd-run --scope --quiet --collect -p MemoryMax=${CAPMAX}M -p MemorySwapMax=0 sudo -u $(id -un) env PATH=$PATH HOME=$HOME GOWORK=off GOTOOLCHAIN=auto GOCACHE=$(go env GOCACHE) GOPATH=$(go env GOPATH) GOMODCACHE=$(go env GOMODCACHE)"
+                echo "gorgon cap: systemd scope MemoryMax=${CAPMAX}M MemorySwapMax=0" | tee -a "$OUT/runner.$SIDE.txt"
+                $CAPPED sh -c 'cat /proc/self/cgroup; id -un' 2>&1 | tee -a "$OUT/runner.$SIDE.txt" || echo "gorgon cap probe failed" | tee -a "$OUT/runner.$SIDE.txt"
+              else
+                echo "gorgon cap: none (no systemd-run or sudo)" | tee -a "$OUT/runner.$SIDE.txt"
+              fi
               for p in $PKGS; do
                 left=$((900 - ($(date +%s) - start)))
                 [ "$left" -gt 30 ] || { echo "gorgon budget exhausted before $p" >>"$OUT/gorgon.1.log"; rc=124; break; }
                 git checkout -q -- . && git clean -qfd
-                /usr/bin/time -v -o "$OUT/gorgon.part.time" timeout -k 30 "$left" gorgon -show-killed -show-survived -pkg "$p" >>"$OUT/gorgon.1.log" 2>&1 || rc=$?
+                /usr/bin/time -v -o "$OUT/gorgon.part.time" timeout -k 30 "$left" $CAPPED gorgon -show-killed -show-survived -pkg "$p" >>"$OUT/gorgon.1.log" 2>&1 || rc=$?
                 pkill -KILL -f 'go-build|\.test( |$)|gorgon' 2>/dev/null || true
               done
               echo $(( $(date +%s) - start )) >"$OUT/gorgon.wall"
@@ -233,7 +249,7 @@ jobs:
           go run "$GITHUB_WORKSPACE/bench/scripts/funclits.go" "$PWD" >"$OUT/funclits.json" 2>/dev/null || echo '{}' >"$OUT/funclits.json"
           python3 -I "$GITHUB_WORKSPACE/bench/scripts/compare.py" || true
           mkdir -p "$OUT/pack"
-          cp "$OUT"/parity.json "$OUT"/sample.json "$OUT"/pkgs.txt "$OUT"/sample.log "$OUT"/sha.txt "$OUT"/runner*.txt "$OUT"/skipped.txt "$OUT"/*.time "$OUT"/*.rc "$OUT"/gremlins.json "$OUT"/vxprove-gremlins.json "$OUT"/vxprove-gorgon.json "$OUT"/ab-*.json "$OUT"/monitor.*.log "$OUT"/final.*.log "$OUT/pack/" 2>/dev/null || true
+          cp "$OUT"/parity.json "$OUT"/sample.json "$OUT"/pkgs.txt "$OUT"/sample.log "$OUT"/sha.txt "$OUT"/runner*.txt "$OUT"/skipped.txt "$OUT"/*.time "$OUT"/*.rc "$OUT"/gremlins.json "$OUT"/vxprove-gremlins.json "$OUT"/vxprove-gorgon.json "$OUT"/ab-*.json "$OUT"/monitor.*.log "$OUT"/rss.*.log "$OUT"/final.*.log "$OUT/pack/" 2>/dev/null || true
           for f in "$OUT"/*.log; do tail -n 40 "$f" >"$OUT/pack/$(basename "$f").tail"; done 2>/dev/null || true
           cp "$OUT/gorgon.1.log" "$OUT/pack/" 2>/dev/null || true
           gzip -c "$OUT/gremlins.1.log" >"$OUT/pack/gremlins.1.log.gz" 2>/dev/null || true
