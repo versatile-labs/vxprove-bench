@@ -89,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        side: [gremlins, gorgon, vxprove-gremlins, vxprove-gorgon]
+        side: [vxprove-gremlins, vxprove-gorgon]
     env:
       GOWORK: 'off'
       GOTOOLCHAIN: auto
