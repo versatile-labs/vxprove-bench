@@ -1,10 +1,12 @@
 name: peer-prof
 on:
+  push:
+    branches: [peer-prof]
   workflow_dispatch:
     inputs:
       tag:
         description: Release tag holding the vxprof binary
-        required: true
+        default: vxprof-v0-12
       phases:
         description: Comma list of bench, leaks, pgo, trace
         default: 'bench,leaks,pgo,trace'
@@ -21,8 +23,8 @@ jobs:
       GOWORK: 'off'
       GOTOOLCHAIN: auto
       OUT: ${{ github.workspace }}/out
-      PHASES: ${{ inputs.phases }}
-      REPS: ${{ inputs.reps }}
+      PHASES: ${{ inputs.phases || 'bench,leaks,pgo,trace' }}
+      REPS: ${{ inputs.reps || '5' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,7 +38,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          gh release download "${{ inputs.tag || 'vxprof-v0-12' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
           chmod +x "$RUNNER_TEMP/bin/vxprof"
           GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/perf/cmd/benchstat@latest
           test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
@@ -70,7 +72,9 @@ jobs:
       - name: measure
         env:
           VX: ${{ runner.temp }}/bin/vxprof
-        run: bash "$GITHUB_WORKSPACE/bench/scripts/peer/peer_prof.sh"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then . "$GITHUB_WORKSPACE/bench/scripts/peer/push.env"; fi
+          bash "$GITHUB_WORKSPACE/bench/scripts/peer/peer_prof.sh"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
