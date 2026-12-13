@@ -96,6 +96,7 @@ jobs:
       OUT: ${{ github.workspace }}/out
       BENCH_REPO: versatile-labs/${{ inputs.repo }}
       SIDE: ${{ matrix.side }}
+      VXAUDIT_TRACE_PHASES: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -249,6 +250,7 @@ jobs:
           go run "$GITHUB_WORKSPACE/bench/scripts/funclits.go" "$PWD" >"$OUT/funclits.json" 2>/dev/null || echo '{}' >"$OUT/funclits.json"
           python3 -I "$GITHUB_WORKSPACE/bench/scripts/compare.py" || true
           mkdir -p "$OUT/pack"
+          for f in "$OUT"/vxprove-*.1.log; do gzip -c "$f" >"$OUT/pack/$(basename "$f").gz" 2>/dev/null || true; done
           cp "$OUT"/parity.json "$OUT"/sample.json "$OUT"/pkgs.txt "$OUT"/sample.log "$OUT"/sha.txt "$OUT"/runner*.txt "$OUT"/skipped.txt "$OUT"/*.time "$OUT"/*.rc "$OUT"/gremlins.json "$OUT"/vxprove-gremlins.json "$OUT"/vxprove-gorgon.json "$OUT"/ab-*.json "$OUT"/monitor.*.log "$OUT"/rss.*.log "$OUT"/final.*.log "$OUT/pack/" 2>/dev/null || true
           for f in "$OUT"/*.log; do tail -n 40 "$f" >"$OUT/pack/$(basename "$f").tail"; done 2>/dev/null || true
           cp "$OUT/gorgon.1.log" "$OUT/pack/" 2>/dev/null || true
