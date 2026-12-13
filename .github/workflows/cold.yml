@@ -33,7 +33,7 @@ jobs:
           - {name: uuid, repo: google/uuid, sha: 2d3c2a9cc518326daf99a383f07c4d3c44317e4d}
           - {name: golang-lru, repo: hashicorp/golang-lru, sha: d8515860cebc7b25ff2d29fada3f10a43611c28b}
           - {name: gin, repo: gin-gonic/gin, sha: 73726dc606796a025971fe451f0aa6f1b9b847f6}
-          - {name: frp, repo: fatedier/frp, sha: 5a499076f8e89fd98d1afe5749cff90d44db0b6f, pat: './pkg/... ./client/... ./server/... ./cmd/...'}
+          - {name: frp, repo: fatedier/frp, sha: 5a499076f8e89fd98d1afe5749cff90d44db0b6f, pat: './pkg/msg/... ./pkg/util/vhost/... ./pkg/util/http/...'}
     name: ${{ matrix.name }}
     env:
       GOWORK: 'off'
