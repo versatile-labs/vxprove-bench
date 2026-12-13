@@ -45,7 +45,7 @@ jobs:
   parity:
     if: inputs.truth_sha == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     name: parity ${{ inputs.repo }}
     env:
       GOWORK: 'off'
