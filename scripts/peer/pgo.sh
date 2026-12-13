@@ -27,8 +27,10 @@ pgo_case() {
   local rep
   for rep in $(seq "$REPS"); do
     eval "$reset"
-    meas pgo "$cs" vxprof "$rep" "$d/vx.$rep" "$VX" pgo -C "$dir" -main "$mainrel" -write "$pat"
-    if [ "$rep" = 1 ] && [ -f "$dir/$mainrel/default.pgo" ]; then cp "$dir/$mainrel/default.pgo" "$d/vx.pgo"; fi
+    meas pgo "$cs" vxprof-gated "$rep" "$d/vxg.$rep" "$VX" pgo -C "$dir" -main "$mainrel" -write "$pat"
+    eval "$reset"
+    meas pgo "$cs" vxprof-o "$rep" "$d/vx.$rep" "$VX" pgo -C "$dir" -main "$mainrel" -o "$d/vx.$rep.pgo" "$pat"
+    if [ "$rep" = 1 ] && [ -s "$d/vx.1.pgo" ]; then cp "$d/vx.1.pgo" "$d/vx.pgo"; fi
     eval "$reset"
     meas pgo "$cs" manual "$rep" "$d/manual.$rep" bash -c 'manual_profile "$@"' _ "$dir" "$pat" "$d/manual.$rep.pgo"
     if [ "$rep" = 1 ]; then cp "$d/manual.1.pgo" "$d/manual.pgo"; fi

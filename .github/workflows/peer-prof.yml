@@ -6,7 +6,7 @@ on:
     inputs:
       tag:
         description: Release tag holding the vxprof binary
-        default: vxprof-v0-12
+        default: vxprof-v0-12o
       phases:
         description: Comma list of bench, leaks, pgo, trace
         default: 'bench,leaks,pgo,trace'
@@ -38,7 +38,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          gh release download "${{ inputs.tag || 'vxprof-v0-12' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
+          gh release download "${{ inputs.tag || 'vxprof-v0-12o' }}" -R "$GITHUB_REPOSITORY" -p vxprof -D "$RUNNER_TEMP/bin"
           chmod +x "$RUNNER_TEMP/bin/vxprof"
           GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/perf/cmd/benchstat@latest
           test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
