@@ -10,9 +10,12 @@ on:
       repos:
         description: Regex over the repository names (empty = all)
         default: ''
+      series:
+        description: Plain executions per test under the exact environment (0 = none)
+        default: '6'
       phases:
         description: Comma list of exact, stable, cpuwall
-        default: 'exact,stable,cpuwall'
+        default: 'exact,stable,cpuwall,agree'
 permissions:
   contents: read
 jobs:
@@ -99,6 +102,7 @@ jobs:
         env:
           CORPUS: ${{ matrix.name }}
           TOPPHASES: ${{ inputs.phases }}
+          SERIESREPS: ${{ inputs.series }}
         run: |
           [ -s "$OUT/skipped.txt" ] && exit 0
           export VX="$RUNNER_TEMP/bin/vxprof"

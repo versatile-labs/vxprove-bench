@@ -9,6 +9,8 @@ OUT = os.environ["OUT"]
 NAME = os.environ["CORPUS"]
 PK = os.environ["PKGS"].split()
 NATREPS = int(os.environ.get("NATREPS", "6"))
+STABLERUNS = os.environ.get("STABLERUNS", "2")
+SERIESREPS = int(os.environ.get("SERIESREPS", "0"))
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -34,7 +36,8 @@ def phase_exact():
     res = {"corpus": NAME, "pkgs": PK}
     runs = []
     for i in range(2):
-        rc, wall, data, err = vx(["-top", "1", "-alloc"], "exact%d" % i)
+        extra = ["-top", "1", "-alloc"] + (["-alloc-native-reps", str(SERIESREPS)] if i == 0 and SERIESREPS else [])
+        rc, wall, data, err = vx(extra, "exact%d" % i)
         TIMES.setdefault("vx_exact", []).append(wall)
         if data is None:
             res["vx_err"] = err
@@ -60,6 +63,7 @@ def phase_exact():
                 break
         for n in names:
             nat[(imp, n)] = [r.get(n, (0, 0)) for r in rs]
+    json.dump({k[0] + "." + k[1]: v for k, v in nat.items()}, open(os.path.join(OUT, "exact.native.json"), "w"))
     total = equal = inside = 0
     misses = []
     for k in keys:
@@ -86,7 +90,18 @@ def phase_exact():
             if not all(min(n[j] for n in rest) <= ns[i][j] <= max(n[j] for n in rest) for j in (0, 1)):
                 out += 1
     TIMES["native_total"] = time.time() - t0
-    res.update({"times": TIMES, "total": total, "equal": equal, "inside": inside, "agree": equal + inside, "misses": len(misses), "miss_list": misses[:40], "native_loo_outside": out, "native_loo_total": lo, "native_reps": NATREPS})
+    series_total = series_equal = series_inside = 0
+    for k in keys:
+        ser = [tuple(x) for x in runs[0][k].get("alloc_native_series") or []]
+        if len(ser) < 3:
+            continue
+        series_total += 1
+        v = (runs[0][k].get("alloc_bytes", 0), runs[0][k].get("alloc_objects", 0))
+        if len(set(ser)) == 1:
+            series_equal += v == ser[0]
+        elif all(min(n[j] for n in ser) <= v[j] <= max(n[j] for n in ser) for j in (0, 1)):
+            series_inside += 1
+    res.update({"times": TIMES, "total": total, "equal": equal, "inside": inside, "agree": equal + inside, "misses": len(misses), "miss_list": misses, "native_loo_outside": out, "native_loo_total": lo, "native_reps": NATREPS, "series_total": series_total, "series_agree": series_equal + series_inside, "series_reps": SERIESREPS})
     return res
 
 
@@ -95,7 +110,7 @@ def phase_stable():
     res = {"corpus": NAME, "walls": []}
     runs = []
     for i in range(3):
-        rc, wall, data, err = vx(["-top", "1", "-alloc", "-alloc-stable"], "stable%d" % i)
+        rc, wall, data, err = vx(["-top", "1", "-alloc", "-alloc-stable", "-runs", STABLERUNS], "stable%d" % i)
         res["walls"].append(wall)
         if data is None:
             res["vx_err"] = err
@@ -167,7 +182,58 @@ def phase_drift():
     return res
 
 
-for ph, fn in (("exact", phase_exact), ("stable", phase_stable), ("cpuwall", phase_cpuwall), ("drift", phase_drift)):
+def phase_agree():
+    import glob
+    exact = [json.load(open(p)) for p in sorted(glob.glob(os.path.join(OUT, "exact[0-9].json")))]
+    nat = json.load(open(os.path.join(OUT, "exact.native.json")))
+    stables = []
+    for p in sorted(glob.glob(os.path.join(OUT, "stable[0-9].json"))):
+        try:
+            stables.append(passed(json.load(open(p))))
+        except Exception:
+            pass
+    flagged_stable = {k for r in stables for k, t in r.items() if t.get("alloc_stable_varies")}
+    flagged = flagged_stable | {k for r in stables for k, t in r.items() if t.get("alloc_varies")}
+    ex = passed(exact[0])
+    ex1 = passed(exact[1]) if len(exact) > 1 else {}
+    res = {"corpus": NAME, "tests": 0, "det": 0, "det_equal": 0, "var": 0, "var_flagged": 0, "var_flagged_stable_only": 0, "det_flagged_stable_only": 0, "det_flagged": 0, "inside": 0, "above": 0, "below": 0, "both": 0, "var_flagged_exact_disagree": 0, "var_exact_disagree": 0}
+    rows = ["pkg\ttest\tvx_bytes\tvx_objs\tnat_bytes_min\tnat_bytes_max\tnat_objs_min\tnat_objs_max\tnat_distinct\tagree\tside\tflagged\texact_runs_differ\tcause"]
+    for k, t in sorted(ex.items()):
+        ns = nat.get(k[0] + "." + k[1])
+        if not ns or len(ns) < 3:
+            continue
+        ns = [tuple(x) for x in ns]
+        res["tests"] += 1
+        v = (t.get("alloc_bytes", 0), t.get("alloc_objects", 0))
+        det = len(set(ns)) == 1
+        ok = v == ns[0] if det else all(min(n[j] for n in ns) <= v[j] <= max(n[j] for n in ns) for j in (0, 1))
+        f = k in flagged
+        differ = k in ex1 and (ex1[k].get("alloc_bytes", 0), ex1[k].get("alloc_objects", 0)) != v
+        side = ""
+        if not ok:
+            hi = any(v[j] > max(n[j] for n in ns) for j in (0, 1))
+            lo = any(v[j] < min(n[j] for n in ns) for j in (0, 1))
+            side = "above" if hi and not lo else "below" if lo and not hi else "both"
+            res[side] += 1
+        if det:
+            res["det"] += 1
+            res["det_equal"] += ok
+            res["det_flagged"] += f
+            res["det_flagged_stable_only"] += k in flagged_stable
+        else:
+            res["var"] += 1
+            res["var_flagged"] += f
+            res["var_flagged_stable_only"] += k in flagged_stable
+            res["var_exact_disagree"] += differ
+            res["var_flagged_exact_disagree"] += f or differ
+            res["inside"] += ok
+        rows.append("\t".join(map(str, [k[0], k[1], v[0], v[1], min(n[0] for n in ns), max(n[0] for n in ns), min(n[1] for n in ns), max(n[1] for n in ns), len(set(ns)), int(ok), side, int(f), int(differ), (t.get("alloc_stable_varies_by") or "")[:40]])))
+    res["agree"] = res["det_equal"] + res["inside"]
+    open(os.path.join(OUT, "agree.tsv"), "w").write("\n".join(rows) + "\n")
+    return res
+
+
+for ph, fn in (("exact", phase_exact), ("stable", phase_stable), ("cpuwall", phase_cpuwall), ("agree", phase_agree), ("drift", phase_drift)):
     if ph in os.environ.get("TOPPHASES", "exact,stable,cpuwall").split(","):
         t_ph = time.time()
         try:
