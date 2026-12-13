@@ -108,10 +108,6 @@ jobs:
         with:
           name: prepare
           path: prepared
-      - name: monitor
-        run: |
-          mkdir -p "$OUT"
-          RUNNER_TRACKING_ID= nohup setsid bash -c 'while :; do { date -u +%FT%TZ; free -m; df -h / /mnt "$RUNNER_TEMP" 2>/dev/null; ps -eo pid,rss,pcpu,etime,args --sort=-rss | head -8; echo; } >>"$OUT/monitor.'"$SIDE"'.log" 2>&1; sleep 30; done' >/dev/null 2>&1 &
       - name: tools
         env:
           GH_TOKEN: ${{ github.token }}
@@ -146,6 +142,14 @@ jobs:
         run: |
           [ -s pkgs.txt ] || exit 0
           trap '' TERM HUP
+          mon() {
+            while :; do
+              { date -u +%FT%TZ; free -m; df -h / /mnt "$RUNNER_TEMP" 2>/dev/null; ps -eo pid,rss,pcpu,etime,args --sort=-rss | head -8; echo; } >>"$OUT/monitor.$SIDE.log" 2>&1
+              echo "mon $(date -u +%T) $(free -m | awk '/Mem:/{print "used="$3" avail="$7}') $(df -m / | awk 'NR==2{print "rootfree="$4}') procs=$(ps -e --no-headers | wc -l) top=$(ps -eo rss,comm --sort=-rss --no-headers | head -3 | tr '\n' ';')"
+              sleep 30
+            done
+          }
+          mon &
           BUDGET=${{ inputs.budget_s }}
           PKGS=$(tr '\n' ' ' <pkgs.txt)
           side() {
