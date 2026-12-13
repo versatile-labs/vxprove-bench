@@ -10,7 +10,7 @@ func Max(a, b int) int {
 }
 
 func Clamp(v, lo, hi int) int {
-	if v < lo {
+	if v <= lo {
 		return lo
 	}
 	if v > hi {
