@@ -220,7 +220,7 @@ jobs:
       - name: arbiter
         run: |
           mkdir -p arbiter
-          ARBITER_KNOWN_TRUTH=known-truth/c14.tsv,known-truth/c15.tsv,known-truth/c16.tsv python3 scripts/arbiter.py out "$RUNNER_TEMP/uuid" arbiter | tee arbiter/summary.txt
+          ARBITER_KNOWN_TRUTH=known-truth/c15.tsv,known-truth/c16.tsv,known-truth/c17.tsv,known-truth/c19.tsv python3 scripts/arbiter.py out "$RUNNER_TEMP/uuid" arbiter | tee arbiter/summary.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with:

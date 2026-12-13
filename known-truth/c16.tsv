@@ -1,669 +1,669 @@
-id	file	line	col	type	peer	ours	truth	runs
-g1	dce.go	34	2	if_condition_true	killed	survived	survived	survived,survived,survived
-g6	dce.go	35	22	binary_math	error	killed	killed	killed,killed,killed
-g7	dce.go	35	30	binary_math	error	killed	killed	killed,killed,killed
-g10	dce.go	39	2	error_return_nil	error	survived	survived	survived,survived,survived
-g11	dce.go	72	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g12	dce.go	74	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g13	dce.go	76	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g14	hash.go	33	27	variable_replacement	killed	survived	no-source	
-g15	hash.go	34	2	function_call_removal	killed	survived	survived	survived,survived,survived
-g17	hash.go	35	10	variable_replacement	error	survived	no-source	
-g19	hash.go	38	6	variable_replacement	killed	survived	no-source	
-g20	hash.go	39	2	function_call_removal	killed	error	compile-error	compile-error
-g21	hash.go	39	7	variable_replacement	error	killed	killed	killed,killed,killed
-g22	hash.go	40	2	variable_replacement	error	killed	killed	killed,killed,killed
-g24	hash.go	40	13	variable_replacement	error	killed	killed	killed,killed,killed
-g25	hash.go	40	21	binary_math	error	killed	killed	killed,killed,killed
-g26	hash.go	40	29	binary_math	error	killed	killed	killed,killed,killed
-g27	hash.go	40	45	binary_math	error	killed	killed	killed,killed,killed
-g28	hash.go	40	50	binary_math	error	killed	killed	killed,killed,killed
-g29	hash.go	41	2	variable_replacement	error	killed	killed	killed,killed,killed
-g32	hash.go	41	21	binary_math	error	killed	killed	killed,killed,killed
-g33	hash.go	41	29	binary_math	error	killed	killed	killed,killed,killed
-g36	marshal.go	19	2	error_check_removal	killed	error	compile-error	compile-error
-g41	marshal.go	22	8	assignment_operator	killed	error	no-source	
-g43	marshal.go	33	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g46	marshal.go	34	3	zero_value_return_error	killed	error	compile-error	compile-error
-g48	node.go	22	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout
-g50	node.go	34	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout
-g53	node.go	41	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g55	node.go	41	11	condition_negation	killed	survived	survived	survived,survived,survived
-g56	node.go	41	17	logical_operator	killed	survived	survived	survived,survived,survived
-g57	node.go	41	25	condition_negation	killed	survived	survived	survived,survived,survived
-g58	node.go	42	10	assignment_operator	killed	survived	survived	survived,survived,survived
-g62	node.go	50	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g65	node.go	52	3	function_call_removal	killed	untested	survived	survived,survived,survived
-g66	node.go	53	3	zero_value_return_bool	killed	untested	survived	survived,survived,survived
-g67	node.go	55	2	zero_value_return_bool	killed	survived	survived	survived,survived,survived
-g68	node.go	61	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout
-g71	node.go	63	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g74	node.go	64	3	function_call_removal	killed	untested	survived	survived,survived,survived
-g76	node.go	74	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g80	node.go	75	3	zero_value_return_bool	killed	untested	survived	survived,survived,survived
-g81	node.go	77	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout
-g84	node.go	81	2	zero_value_return_bool	killed	survived	survived	survived,survived,survived
-g86	node_net.go	20	2	if_condition_true	killed	survived	survived	survived,survived,survived
-g87	node_net.go	20	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g88	node_net.go	20	2	negate_condition	killed	survived	survived	survived,survived,survived
-g89	node_net.go	20	2	nil_check_removal	killed	survived	survived	survived,survived,survived
-g90	node_net.go	20	16	condition_negation	killed	survived	survived	survived,survived,survived
-g91	node_net.go	23	3	error_check_removal	killed	error	compile-error	compile-error
-g92	node_net.go	23	3	if_condition_true	killed	error	compile-error	compile-error
-g93	node_net.go	23	3	if_condition_false	killed	error	compile-error	compile-error
-g94	node_net.go	23	3	negate_condition	killed	survived	survived	survived,survived,survived
-g95	node_net.go	23	10	condition_negation	killed	survived	survived	survived,survived,survived
-g96	node_net.go	24	4	zero_value_return_string	error	untested	survived	survived,survived,survived
-g97	node_net.go	27	2	loop_body_removal	killed	error	compile-error	compile-error
-g98	node_net.go	27	2	loop_break_first	killed	survived	survived	survived,survived,survived
-g99	node_net.go	28	3	if_condition_true	killed	survived	survived	survived,survived,survived
-g100	node_net.go	28	3	if_condition_false	killed	survived	survived	survived,survived,survived
-g101	node_net.go	28	3	negate_condition	killed	survived	survived	survived,survived,survived
-g102	node_net.go	28	28	condition_negation	killed	survived	survived	survived,survived,survived
-g103	node_net.go	28	28	boundary_value	killed	survived	survived	survived,survived,survived
-g106	node_net.go	28	48	logical_operator	killed	survived	survived	survived,survived,survived
-g108	node_net.go	32	2	zero_value_return_string	error	survived	survived	survived,survived,survived
-g109	null.go	36	2	if_condition_true	killed	survived	survived	survived,survived,survived
-g110	null.go	36	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g111	null.go	36	2	negate_condition	killed	survived	survived	survived,survived,survived
-g112	null.go	36	2	nil_check_removal	killed	survived	survived	survived,survived,survived
-g113	null.go	36	11	condition_negation	killed	survived	survived	survived,survived,survived
-g114	null.go	42	2	if_condition_true	killed	survived	survived	survived,survived,survived
-g115	null.go	42	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g116	null.go	42	2	negate_condition	killed	survived	survived	survived,survived,survived
-g117	null.go	42	9	condition_negation	killed	survived	survived	survived,survived,survived
-g123	null.go	71	2	if_condition_true	killed	untested	survived	survived,survived,survived
-g124	null.go	71	2	if_condition_false	killed	untested	survived	survived,survived,survived
-g125	null.go	71	2	negate_condition	killed	untested	survived	survived,survived,survived
-g126	null.go	71	15	condition_negation	killed	untested	survived	survived,survived,survived
-g127	null.go	72	3	zero_value_return_error	killed	error	compile-error	compile-error
-g128	null.go	74	2	function_call_removal	killed	untested	survived	survived,survived,survived
-g132	null.go	91	2	if_condition_true	killed	untested	survived	survived,survived,survived
-g133	null.go	91	2	if_condition_false	killed	untested	survived	survived,survived,survived
-g134	null.go	91	2	negate_condition	killed	untested	survived	survived,survived,survived
-g135	null.go	91	9	condition_negation	killed	untested	survived	survived,survived,survived
-g136	null.go	95	10	assignment_operator	killed	error	no-source	
-g140	null.go	111	2	if_condition_true	killed	error	compile-error	compile-error
-g141	null.go	111	2	if_condition_false	killed	error	compile-error	compile-error
-g143	null.go	116	11	assignment_operator	killed	error	no-source	
-g145	sql.go	17	2	swap_case_bodies	invalid	error	no-source	
-g146	sql.go	20	2	swap_case_bodies	invalid	timeout	killed	killed,killed,killed
-g151	sql.go	28	3	error_check_removal	killed	error	compile-error	compile-error
-g156	sql.go	32	9	assignment_operator	killed	error	no-source	
-g157	sql.go	34	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g159	sql.go	36	3	if_condition_false	killed	survived	survived	survived,survived,survived
-g166	sql.go	45	3	function_call_removal	killed	survived	survived	survived,survived,survived
-g171	time.go	35	27	variable_replacement	killed	survived	no-source	
-g172	time.go	35	32	variable_replacement	killed	survived	no-source	
-g173	time.go	36	6	assignment_operator	killed	survived	survived	survived,survived,survived
-g174	time.go	36	16	arithmetic_flip	error	killed	killed	killed,killed,killed
-g175	time.go	37	7	assignment_operator	killed	survived	survived	survived,survived,survived
-g177	time.go	37	14	binary_math	error	killed	killed	killed,killed,killed
-g178	time.go	37	26	arithmetic_flip	error	killed	killed	killed,killed,killed
-g182	time.go	46	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout
-g188	time.go	54	5	assignment_operator	killed	error	no-source	
-g190	time.go	60	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g193	time.go	61	3	function_call_removal	killed	survived	survived	survived,survived,survived
-g194	time.go	61	20	sign_toggle	killed	survived	survived	survived,survived,survived
-g195	time.go	63	28	arithmetic_flip	error	killed	killed	killed,killed,killed
-g196	time.go	63	34	arithmetic_flip	error	killed	killed	killed,killed,killed
-g203	time.go	68	25	arithmetic_flip	error	survived	survived	survived,survived,survived
-g204	time.go	68	30	binary_math	error	killed	killed	killed,killed,killed
-g205	time.go	68	40	binary_math	error	killed	killed	killed,killed,killed
-g207	time.go	82	2	defer_removal	killed	untested	survived	survived,survived,survived
-g208	time.go	83	2	function_call_removal	killed	untested	survived	survived,survived,survived
-g209	time.go	88	2	if_condition_true	killed	untested	survived	survived,survived,survived
-g210	time.go	88	2	if_condition_false	killed	untested	survived	survived,survived,survived
-g211	time.go	88	2	negate_condition	killed	untested	survived	survived,survived,survived
-g212	time.go	88	14	condition_negation	killed	untested	survived	survived,survived,survived
-g213	time.go	89	3	function_call_removal	killed	untested	survived	survived,survived,survived
-g214	time.go	89	20	sign_toggle	killed	untested	survived	survived,survived,survived
-g215	time.go	91	22	binary_math	error	untested	survived	survived,survived,survived
-g217	time.go	97	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout
-g225	time.go	106	7	assignment_operator	killed	survived	survived	survived,survived,survived
-g226	time.go	106	18	binary_math	killed	survived	survived	survived,survived,survived
-g230	time.go	109	32	binary_math	error	killed	killed	killed,killed,killed
-g231	time.go	110	2	if_condition_true	killed	error	compile-error	compile-error
-g232	time.go	110	2	if_condition_false	killed	error	compile-error	compile-error
-g233	time.go	110	2	negate_condition	killed	survived	survived	survived,survived,survived
-g234	time.go	110	12	condition_negation	killed	survived	survived	survived,survived,survived
-g235	time.go	111	12	assignment_operator	killed	survived	survived	survived,survived,survived
-g236	time.go	120	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g239	time.go	123	52	binary_math	error	killed	killed	killed,killed,killed
-g240	time.go	124	5	assignment_operator	killed	survived	survived	survived,survived,survived
-g241	time.go	125	2	swap_case_bodies	invalid	survived	survived	survived,survived,survived
-g242	time.go	127	5	assignment_operator	killed	untested	survived	survived,survived,survived
-g243	time.go	127	17	binary_math	error	untested	survived	survived,survived,survived
-g244	time.go	127	22	arithmetic_flip	error	untested	survived	survived,survived,survived
-g245	time.go	127	29	arithmetic_flip	error	untested	survived	survived,survived,survived
-g248	time.go	131	51	binary_math	error	killed	killed	killed,killed,killed
-g250	time.go	132	5	assignment_operator	killed	survived	survived	survived,survived,survived
-g255	util.go	15	3	panic_removal	killed	untested	survived	survived,survived,survived
-g256	util.go	15	3	function_call_removal	killed	untested	survived	survived,survived,survived
-g257	util.go	40	11	variable_replacement	killed	survived	no-source	
-g258	util.go	40	15	variable_replacement	killed	survived	no-source	
-g261	util.go	43	13	binary_math	error	killed	killed	killed,killed,killed
-g262	util.go	43	19	binary_math	error	killed	killed	killed,killed,killed
-g266	util.go	47	14	variable_replacement	killed	survived	no-source	
-g267	util.go	47	17	variable_replacement	killed	survived	no-source	
-g268	util.go	48	23	variable_replacement	error	killed	killed	killed,killed,killed
-g269	util.go	48	29	variable_replacement	error	killed	killed	killed,killed,killed
-g270	uuid.go	42	25	arithmetic_flip	killed	timeout	timeout	timeout,timeout,timeout
-g271	uuid.go	102	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g274	uuid.go	103	3	if_condition_false	killed	survived	survived	survived,survived,survived
-g275	uuid.go	109	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g277	uuid.go	113	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g278	uuid.go	115	3	loop_body_removal	killed	error	compile-error	compile-error
-g283	uuid.go	117	4	if_condition_true	killed	error	compile-error	compile-error
-g284	uuid.go	117	4	if_condition_false	killed	error	compile-error	compile-error
-g285	uuid.go	122	2	switch_remove_default	error	killed	killed	killed,killed,killed
-g294	uuid.go	128	3	error_return_nil	error	killed	killed	killed,killed,killed
-g295	uuid.go	131	2	loop_body_removal	killed	error	compile-error	compile-error
-g298	uuid.go	139	3	if_condition_true	killed	error	compile-error	compile-error
-g299	uuid.go	139	3	if_condition_false	killed	error	compile-error	compile-error
-g300	uuid.go	140	4	error_return_nil	error	killed	killed	killed,killed,killed
-g301	uuid.go	142	11	assignment_operator	killed	survived	survived	survived,survived,survived
-g302	uuid.go	152	2	swap_case_bodies	invalid	error	compile-error	compile-error
-g304	uuid.go	153	3	if_condition_true	killed	error	compile-error	compile-error
-g305	uuid.go	153	3	if_condition_false	killed	error	compile-error	compile-error
-g306	uuid.go	157	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g308	uuid.go	159	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g311	uuid.go	161	3	loop_body_removal	killed	error	compile-error	compile-error
-g318	uuid.go	163	4	if_condition_true	killed	error	compile-error	compile-error
-g319	uuid.go	163	4	if_condition_false	killed	error	compile-error	compile-error
-g320	uuid.go	168	2	switch_remove_default	error	killed	killed	killed,killed,killed
-g329	uuid.go	174	3	error_return_nil	error	killed	killed	killed,killed,killed
-g330	uuid.go	176	2	loop_body_removal	killed	error	compile-error	compile-error
-g333	uuid.go	184	3	if_condition_true	killed	error	compile-error	compile-error
-g334	uuid.go	184	3	if_condition_false	killed	error	compile-error	compile-error
-g335	uuid.go	185	4	error_return_nil	error	killed	killed	killed,killed,killed
-g336	uuid.go	187	11	assignment_operator	killed	survived	survived	survived,survived,survived
-g338	uuid.go	196	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g341	uuid.go	197	3	panic_removal	killed	untested	survived	survived,survived,survived
-g342	uuid.go	197	3	function_call_removal	killed	untested	survived	survived,survived,survived
-g344	uuid.go	205	6	assignment_operator	killed	error	no-source	
-g345	uuid.go	206	2	error_return_nil	error	survived	survived	survived,survived,survived
-g347	uuid.go	211	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g350	uuid.go	212	3	panic_removal	killed	untested	survived	survived,survived,survived
-g351	uuid.go	212	3	function_call_removal	killed	untested	survived	survived,survived,survived
-g352	uuid.go	229	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g356	uuid.go	236	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g360	uuid.go	237	18	logical_operator	killed	survived	survived	survived,survived,survived
-g364	uuid.go	243	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g373	uuid.go	246	4	if_condition_true	killed	error	compile-error	compile-error
-g374	uuid.go	246	4	if_condition_false	killed	error	compile-error	compile-error
-g377	uuid.go	256	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g382	uuid.go	257	18	logical_operator	killed	survived	survived	survived,survived,survived
-g384	uuid.go	257	34	logical_operator	killed	survived	survived	survived,survived,survived
-g386	uuid.go	257	50	logical_operator	killed	survived	survived	survived,survived,survived
-g388	uuid.go	260	3	loop_body_removal	killed	error	compile-error	compile-error
-g389	uuid.go	260	3	loop_break_first	killed	survived	survived	survived,survived,survived
-g392	uuid.go	281	14	arithmetic_flip	error	killed	killed	killed,killed,killed
-g401	uuid.go	302	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g404	uuid.go	304	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g407	uuid.go	306	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g412	uuid.go	319	2	if_condition_true	killed	untested	survived	survived,survived,survived
-g413	uuid.go	319	2	if_condition_false	killed	untested	survived	survived,survived,survived
-g414	uuid.go	319	2	negate_condition	killed	untested	survived	survived,survived,survived
-g415	uuid.go	319	7	condition_negation	killed	untested	survived	survived,survived,survived
-g416	uuid.go	319	7	boundary_value	killed	untested	survived	survived,survived,survived
-g417	uuid.go	327	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g418	uuid.go	329	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g419	uuid.go	331	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g420	uuid.go	333	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g421	uuid.go	335	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed
-g424	uuid.go	348	2	if_condition_false	killed	timeout	killed	killed,killed,killed
-g425	uuid.go	348	2	negate_condition	killed	timeout	killed	killed,killed,killed
-g427	uuid.go	348	7	condition_negation	killed	timeout	killed	killed,killed,killed
-g428	uuid.go	352	9	assignment_operator	killed	error	no-source	
-g431	uuid.go	378	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout
-g434	uuid.go	389	2	loop_body_removal	killed	error	compile-error	compile-error
-g435	uuid.go	389	2	loop_break_first	killed	untested	survived	survived,survived,survived
-g436	uuid.go	390	15	assignment_operator	killed	untested	survived	survived,survived,survived
-g437	version1.go	22	2	error_check_removal	killed	error	compile-error	compile-error
-g439	version1.go	22	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g442	version1.go	23	3	error_return_nil	error	untested	survived	survived,survived,survived
-g443	version1.go	26	24	binary_math	error	killed	killed	killed,killed,killed
-g444	version1.go	27	25	binary_math	error	survived	survived	survived,survived,survived
-g445	version1.go	27	32	binary_math	error	survived	survived	survived,survived,survived
-g446	version1.go	28	24	binary_math	error	survived	survived	survived,survived,survived
-g447	version1.go	28	31	binary_math	error	survived	survived	survived,survived,survived
-g448	version1.go	31	2	function_call_removal	killed	error	compile-error	compile-error
-g449	version1.go	32	2	function_call_removal	killed	error	compile-error	compile-error
-g451	version1.go	34	2	function_call_removal	killed	error	compile-error	compile-error
-g453	version1.go	37	2	if_condition_true	killed	survived	survived	survived,survived,survived
-g454	version1.go	37	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g455	version1.go	37	2	negate_condition	killed	survived	survived	survived,survived,survived
-g456	version1.go	37	12	condition_negation	killed	survived	survived	survived,survived,survived
-g457	version1.go	38	3	function_call_removal	killed	survived	survived	survived,survived,survived
-g458	version1.go	40	2	function_call_removal	killed	survived	survived	survived,survived,survived
-g459	version1.go	41	2	function_call_removal	killed	timeout	timeout	timeout,timeout,timeout
-g462	version4.go	50	2	error_check_removal	killed	error	compile-error	compile-error
-g467	version4.go	51	3	error_return_nil	error	killed	killed	killed,killed,killed
-g469	version4.go	53	21	binary_math	error	killed	killed	killed,killed,killed
-g470	version4.go	53	29	binary_math	error	killed	killed	killed,killed,killed
-g472	version4.go	54	21	binary_math	error	killed	killed	killed,killed,killed
-g473	version4.go	54	29	binary_math	error	killed	killed	killed,killed,killed
-g475	version4.go	61	2	if_condition_true	killed	survived	survived	survived,survived,survived
-g476	version4.go	61	2	if_condition_false	killed	timeout	timeout	timeout,timeout,timeout
-g477	version4.go	61	2	negate_condition	killed	timeout	timeout	timeout,timeout,timeout
-g478	version4.go	61	13	condition_negation	killed	timeout	timeout	timeout,timeout,timeout
-g483	version4.go	64	4	function_call_removal	killed	timeout	timeout	timeout,timeout,timeout
-g484	version4.go	65	4	error_return_nil	error	killed	killed	killed,killed,killed
-g485	version4.go	67	11	assignment_operator	killed	timeout	timeout	timeout,timeout,timeout
-g487	version4.go	69	37	arithmetic_flip	killed	timeout	timeout	timeout,timeout,timeout
-g488	version4.go	70	10	assignment_operator	killed	timeout	timeout	timeout,timeout,timeout
-g489	version4.go	71	2	function_call_removal	killed	timeout	timeout	timeout,timeout,timeout
-g491	version4.go	73	21	binary_math	error	killed	killed	killed,killed,killed
-g492	version4.go	73	29	binary_math	error	killed	killed	killed,killed,killed
-g494	version4.go	74	21	binary_math	error	killed	killed	killed,killed,killed
-g495	version4.go	74	29	binary_math	error	killed	killed	killed,killed,killed
-g496	version6.go	26	2	error_check_removal	killed	error	compile-error	compile-error
-g498	version6.go	26	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g501	version6.go	27	3	error_return_nil	error	untested	survived	survived,survived,survived
-g502	version6.go	41	2	error_check_removal	killed	error	compile-error	compile-error
-g504	version6.go	41	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g507	version6.go	42	3	error_return_nil	error	untested	survived	survived,survived,survived
-g508	version6.go	65	26	binary_math	error	killed	killed	killed,killed,killed
-g509	version6.go	65	33	binary_math	error	killed	killed	killed,killed,killed
-g510	version6.go	66	25	binary_math	error	killed	killed	killed,killed,killed
-g511	version6.go	66	32	binary_math	error	killed	killed	killed,killed,killed
-g513	version6.go	70	2	function_call_removal	killed	error	compile-error	compile-error
-g514	version6.go	71	2	function_call_removal	killed	error	compile-error	compile-error
-g518	version6.go	76	2	if_condition_true	killed	survived	survived	survived,survived,survived
-g519	version6.go	76	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g520	version6.go	76	2	negate_condition	killed	survived	survived	survived,survived,survived
-g521	version6.go	76	12	condition_negation	killed	survived	survived	survived,survived,survived
-g522	version6.go	77	3	function_call_removal	killed	survived	survived	survived,survived,survived
-g523	version6.go	79	2	function_call_removal	killed	survived	survived	survived,survived,survived
-g524	version6.go	80	2	function_call_removal	killed	timeout	timeout	timeout,timeout,timeout
-g525	version7.go	25	2	error_check_removal	killed	error	compile-error	compile-error
-g527	version7.go	25	2	if_condition_false	killed	survived	survived	survived,survived,survived
-g530	version7.go	26	3	error_return_nil	error	untested	survived	survived,survived,survived
-g532	version7.go	37	2	error_check_removal	killed	error	compile-error	compile-error
-g533	version7.go	37	2	if_condition_true	killed	survived	survived	survived,survived,survived
-g537	version7.go	38	3	error_return_nil	error	killed	killed	killed,killed,killed
-g538	version7.go	41	2	function_call_removal	killed	survived	survived	survived,survived,survived
-g541	version7.go	66	19	binary_math	killed	survived	survived	survived,survived,survived
-g543	version7.go	67	19	binary_math	killed	survived	survived	survived,survived,survived
-g545	version7.go	68	19	binary_math	killed	survived	survived	survived,survived,survived
-g547	version7.go	69	19	binary_math	killed	survived	survived	survived,survived,survived
-g549	version7.go	70	19	binary_math	killed	survived	survived	survived,survived,survived
-g556	version7.go	88	19	variable_replacement	killed	survived	no-source	
-g557	version7.go	88	26	variable_replacement	killed	survived	no-source	
-g559	version7.go	90	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout
-g560	version7.go	93	8	assignment_operator	killed	survived	survived	survived,survived,survived
-g561	version7.go	93	15	arithmetic_flip	error	survived	survived	survived,survived,survived
-g562	version7.go	95	6	assignment_operator	killed	survived	survived	survived,survived,survived
-g563	version7.go	95	14	arithmetic_flip	error	killed	killed	killed,killed,killed
-g565	version7.go	95	21	arithmetic_flip	error	killed	killed	killed,killed,killed
-g566	version7.go	95	36	binary_math	error	killed	killed	killed,killed,killed
-g567	version7.go	96	9	variable_replacement	killed	error	killed	killed,killed,killed
-g571	version7.go	97	2	if_condition_true	killed	survived	survived	survived,survived,survived
-g573	version7.go	97	2	negate_condition	killed	survived	survived	survived,survived,survived
-g574	version7.go	97	5	variable_replacement	killed	survived	survived	survived,survived,survived
-g575	version7.go	97	9	condition_negation	killed	survived	survived	survived,survived,survived
-g578	version7.go	98	20	arithmetic_flip	error	killed	killed	killed,killed,killed
-m5	marshal.go	34	0	branch/if	survived	untested	survived	survived,survived,survived
-m7	node.go	51	0	branch/if	survived	untested	survived	survived,survived,survived
-m8	node.go	64	0	branch/if	survived	untested	survived	survived,survived,survived
-m9	node.go	75	0	branch/if	survived	untested	survived	survived,survived,survived
-m13	node.go	51	0	statement/remove	survived	untested	survived	survived,survived,survived
-m14	node.go	52	0	statement/remove	survived	untested	survived	survived,survived,survived
-m15	node_net.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m26	null.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m27	null.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m28	null.go	0	0	numbers/decrementer	survived	untested	survived	survived,survived,survived
-m29	null.go	0	0	numbers/incrementer	survived	untested	survived	survived,survived,survived
-m30	null.go	0	0	statement/remove	survived	no-emitted-source	survived	survived,survived,survived
-m33	null.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived
-m34	null.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived
-m35	null.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived
-m36	null.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived
-m37	null.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived
-m43	sql.go	31	0	statement/remove	survived	no-emitted-source	survived	survived,survived,survived
-m46	time.go	127	0	arithmetic/base	survived	untested	survived	survived,survived,survived
-m47	time.go	127	0	arithmetic/base	survived	untested	survived	survived,survived,survived
-m48	time.go	91	0	arithmetic/bitwise	survived	untested	survived	survived,survived,survived
-m50	time.go	127	0	arithmetic/bitwise	survived	untested	survived	survived,survived,survived
-m52	time.go	89	0	branch/if	survived	untested	survived	survived,survived,survived
-m58	time.go	126	0	numbers/decrementer	survived	untested	survived	survived,survived,survived
-m60	time.go	127	0	numbers/decrementer	survived	untested	survived	survived,survived,survived
-m64	time.go	88	0	numbers/incrementer	survived	untested	survived	survived,survived,survived
-m74	time.go	126	0	numbers/incrementer	survived	untested	survived	survived,survived,survived
-m76	time.go	127	0	numbers/incrementer	survived	untested	survived	survived,survived,survived
-m81	time.go	83	0	statement/remove	survived	untested	survived	survived,survived,survived
-m82	time.go	127	0	statement/remove	survived	untested	survived	survived,survived,survived
-m83	util.go	15	0	branch/if	survived	untested	survived	survived,survived,survived
-m318	uuid.go	0	0	branch/case	survived	no-emitted-source	survived	survived,survived,survived
-m319	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m320	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m321	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m322	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m323	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m324	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m325	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m326	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m327	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived
-m328	uuid.go	0	0	expression/comparison	survived	untested	survived	survived,survived,survived
-m338	uuid.go	0	0	loop/range_break	survived	untested	survived	survived,survived,survived
-m341	uuid.go	0	0	numbers/decrementer	survived	untested	survived	survived,survived,survived
-m342	uuid.go	0	0	numbers/decrementer	survived	untested	survived	survived,survived,survived
-m361	uuid.go	0	0	numbers/decrementer	survived	untested	survived	survived,survived,survived
-m364	uuid.go	0	0	numbers/incrementer	survived	untested	survived	survived,survived,survived
-m365	uuid.go	0	0	numbers/incrementer	survived	untested	survived	survived,survived,survived
-m385	uuid.go	0	0	numbers/incrementer	survived	untested	survived	survived,survived,survived
-m388	uuid.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived
-m394	version1.go	23	0	branch/if	survived	untested	survived	survived,survived,survived
-m413	version6.go	27	0	branch/if	survived	untested	survived	survived,survived,survived
-m414	version6.go	42	0	branch/if	survived	untested	survived	survived,survived,survived
-m419	version7.go	96	0	arithmetic/base	survived	errored	flaky	survived,killed,survived
-m424	version7.go	26	0	branch/if	survived	untested	survived	survived,survived,survived
-m432	version7.go	95	0	numbers/decrementer	survived	killed	flaky	killed,killed,survived
-m440	version7.go	40	0	statement/remove	survived	no-emitted-source	survived	survived,survived,survived
-m441	version7.go	0	0	statement/remove	survived	no-emitted-source	survived	survived,survived,survived
-m442	version7.go	94	0	statement/remove	survived	no-emitted-source	survived	survived,survived,survived
-m449	dce.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m450	dce.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m451	dce.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m454	dce.go	0	0	numbers/decrementer	killed	compile-error	compile-error	compile-error
-m456	dce.go	0	0	numbers/decrementer	killed	compile-error	compile-error	compile-error
-m458	dce.go	0	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m459	dce.go	0	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m466	dce.go	0	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
-m489	hash.go	0	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
-m502	node.go	14	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m503	node.go	15	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m506	node.go	14	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m507	node.go	15	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m520	node_net.go	0	0	branch/if	killed	compile-error	compile-error	compile-error
-m521	node_net.go	0	0	branch/if	killed	compile-error	compile-error	compile-error
-m529	sql.go	21	0	branch/case	killed	no-emitted-source	compile-error	compile-error
-m530	sql.go	35	0	branch/case	killed	no-emitted-source	killed	killed,killed,killed
-m563	time.go	121	0	branch/case	killed	compile-error	compile-error	compile-error
-m564	time.go	126	0	branch/case	killed	compile-error	compile-error	compile-error
-m565	time.go	128	0	branch/case	killed	no-emitted-source	compile-error	compile-error
-m567	time.go	53	0	branch/if	killed	no-emitted-source	killed	killed,killed,killed
-m569	time.go	104	0	branch/if	killed	compile-error	compile-error	compile-error
-m578	time.go	60	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m581	time.go	88	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m583	time.go	104	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m584	time.go	106	0	numbers/decrementer	killed	compile-error	compile-error	compile-error
-m585	time.go	111	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m587	time.go	121	0	numbers/decrementer	killed	compile-error	compile-error	compile-error
-m595	time.go	125	0	numbers/decrementer	killed	compile-error	compile-error	compile-error
-m596	time.go	129	0	numbers/decrementer	killed	compile-error	compile-error	compile-error
-m615	time.go	106	0	numbers/incrementer	killed	compile-error	compile-error	compile-error
-m616	time.go	120	0	numbers/incrementer	killed	compile-error	compile-error	compile-error
-m638	time.go	105	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
-m648	util.go	20	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m650	util.go	24	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m676	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m677	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m678	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m679	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m680	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m681	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m682	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m683	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m684	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m685	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m686	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m687	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m688	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m689	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m690	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m691	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m692	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m693	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m694	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m695	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m696	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m697	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m698	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m699	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m700	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m701	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m702	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m703	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m704	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m705	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m706	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m707	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m708	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m709	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m710	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m711	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m712	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m713	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m714	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m715	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m716	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m717	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m718	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m719	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m720	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m721	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m722	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m723	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m734	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m735	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m736	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m737	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m738	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m739	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m740	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m747	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m748	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m749	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m750	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m751	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m752	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m753	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m754	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m755	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m756	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m757	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m758	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m759	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m760	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m761	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m762	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m763	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m764	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m765	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m766	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m767	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m768	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m769	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m770	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m771	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m772	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m779	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m780	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m781	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m782	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m783	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m784	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m785	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m786	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m787	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m788	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m789	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m790	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m791	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m792	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m793	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m794	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m795	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m796	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m797	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m798	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m799	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m800	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m801	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m802	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m803	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m804	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m805	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m806	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m807	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m808	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m809	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m810	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m811	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m812	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m813	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m814	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m815	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m816	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m817	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m818	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m819	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m820	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m821	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m822	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m823	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m824	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m825	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m826	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m827	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m828	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m829	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m830	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m831	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m832	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m833	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m834	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m835	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m836	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m837	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m838	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m839	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m840	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m841	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m842	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m843	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m844	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m845	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m846	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m847	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m848	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m849	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m850	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m851	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m852	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m853	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m854	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m855	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m856	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m857	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m858	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m859	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m860	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m861	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m862	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m863	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m864	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m865	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m866	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m867	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m868	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m869	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m870	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m871	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m872	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m873	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m874	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m875	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m876	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m877	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m878	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m879	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m880	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m881	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m882	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m883	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m884	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m885	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m886	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m887	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m888	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m889	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m890	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m891	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m892	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m893	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m894	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m895	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m896	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m897	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m898	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m899	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m900	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m901	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m902	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m903	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m904	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m905	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m906	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m907	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m908	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m909	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m910	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m911	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m912	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m913	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m914	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m915	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m916	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m917	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m918	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m919	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m920	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m921	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m922	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m923	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m924	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m925	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m926	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m927	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m928	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m929	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m930	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m931	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m933	util.go	43	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m934	util.go	43	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error
-m951	uuid.go	0	0	arithmetic/base	killed	no-emitted-source	compile-error	compile-error
-m952	uuid.go	0	0	arithmetic/base	killed	no-emitted-source	compile-error	compile-error
-m953	uuid.go	0	0	arithmetic/base	killed	no-emitted-source	compile-error	compile-error
-m967	uuid.go	0	0	branch/case	killed	compile-error	compile-error	compile-error
-m969	uuid.go	0	0	branch/case	killed	no-emitted-source	killed	killed,killed,killed
-m970	uuid.go	0	0	branch/case	killed	no-emitted-source	killed	killed,killed,killed
-m971	uuid.go	0	0	branch/case	killed	no-emitted-source	compile-error	compile-error
-m975	uuid.go	0	0	branch/case	killed	compile-error	compile-error	compile-error
-m977	uuid.go	0	0	branch/case	killed	no-emitted-source	compile-error	compile-error
-m978	uuid.go	0	0	branch/case	killed	no-emitted-source	compile-error	compile-error
-m979	uuid.go	0	0	branch/case	killed	no-emitted-source	compile-error	compile-error
-m980	uuid.go	0	0	branch/case	killed	no-emitted-source	compile-error	compile-error
-m993	uuid.go	0	0	branch/if	killed	compile-error	compile-error	compile-error
-m1014	uuid.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m1031	uuid.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m1066	uuid.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error
-m1091	uuid.go	0	0	numbers/decrementer	killed	compile-error	compile-error	compile-error
-m1277	version1.go	31	0	numbers/decrementer	killed	compile-error	compile-error	compile-error
-m1286	version1.go	29	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
-m1289	version1.go	35	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
-m1320	version4.go	0	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
-m1325	version4.go	0	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
-m1326	version4.go	0	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
-m1337	version6.go	70	0	numbers/decrementer	killed	compile-error	compile-error	compile-error
-m1349	version6.go	68	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
-m1353	version6.go	74	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
-m1358	version7.go	70	0	arithmetic/bitwise	killed	survived	survived	survived,survived,survived
-m1363	version7.go	96	0	arithmetic/bitwise	killed	errored	killed	killed,killed,killed
-m1364	version7.go	99	0	arithmetic/bitwise	killed	errored	killed	killed,killed,killed
-m1369	version7.go	66	0	numbers/decrementer	killed	compile-error	compile-error	compile-error
-m1387	version7.go	70	0	numbers/incrementer	killed	errored	survived	survived,survived,survived
-m1395	version7.go	65	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
-m1401	version7.go	72	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed
+id	file	line	col	type	peer	ours	truth	runs	src
+g1	dce.go	34	2	if_condition_true	killed	survived	survived	survived,survived,survived	c2e67b0e4facd34977523f1d
+g6	dce.go	35	22	binary_math	error	killed	killed	killed,killed,killed	6aef005abcebd34262f21655
+g7	dce.go	35	30	binary_math	error	killed	killed	killed,killed,killed	581fc047104ec3cf88414451
+g10	dce.go	39	2	error_return_nil	error	survived	survived	survived,survived,survived	4b70030c0876cc6842718230
+g11	dce.go	72	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	0ebdd2cbce391b36245dea22
+g12	dce.go	74	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	9ffe8fde5c953b052a6e4561
+g13	dce.go	76	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	edf1df69042ed8412453f60f
+g14	hash.go	33	27	variable_replacement	killed	survived	no-source		
+g15	hash.go	34	2	function_call_removal	killed	survived	survived	survived,survived,survived	1dd31c256b887b587fdc12ab
+g17	hash.go	35	10	variable_replacement	error	survived	no-source		
+g19	hash.go	38	6	variable_replacement	killed	survived	no-source		
+g20	hash.go	39	2	function_call_removal	killed	error	compile-error	compile-error	68ac81a5c184a6bf0fdc96e7
+g21	hash.go	39	7	variable_replacement	error	killed	killed	killed,killed,killed	09ba83901f455fcccc34dd90
+g22	hash.go	40	2	variable_replacement	error	killed	killed	killed,killed,killed	b0ad71fa09ce1f9a0d7f3e4e
+g24	hash.go	40	13	variable_replacement	error	killed	killed	killed,killed,killed	b3d824e8ef259d95c4fd95d8
+g25	hash.go	40	21	binary_math	error	killed	killed	killed,killed,killed	595bff592ae8673914aee41e
+g26	hash.go	40	29	binary_math	error	killed	killed	killed,killed,killed	4486dec96d6c8a08776fe980
+g27	hash.go	40	45	binary_math	error	killed	killed	killed,killed,killed	41952afbecfc1f63b59a7980
+g28	hash.go	40	50	binary_math	error	killed	killed	killed,killed,killed	1040eb58f6f51f2cba10456f
+g29	hash.go	41	2	variable_replacement	error	killed	killed	killed,killed,killed	529088d513f58d5745c8d053
+g32	hash.go	41	21	binary_math	error	killed	killed	killed,killed,killed	223577bb3f27cbc5c3555cfb
+g33	hash.go	41	29	binary_math	error	killed	killed	killed,killed,killed	68a488585acc2c2de455c2a1
+g36	marshal.go	19	2	error_check_removal	killed	error	compile-error	compile-error	a7172634cf4f408198f7a87c
+g41	marshal.go	22	8	assignment_operator	killed	error	no-source		
+g43	marshal.go	33	2	if_condition_false	killed	survived	survived	survived,survived,survived	bc632ee7fee0061a10261ac4
+g46	marshal.go	34	3	zero_value_return_error	killed	error	compile-error	compile-error	1b6e20ee19810e426c67d8d0
+g48	node.go	22	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout	bff5fccf9b48a6a78956fcd4
+g50	node.go	34	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout	d77116ea7eba9ed052f5e813
+g53	node.go	41	2	if_condition_false	killed	survived	survived	survived,survived,survived	9ccf7a568496ceb84dc4d00d
+g55	node.go	41	11	condition_negation	killed	survived	survived	survived,survived,survived	201a439f31d12aba46398e84
+g56	node.go	41	17	logical_operator	killed	survived	survived	survived,survived,survived	e958dca962e211585a0c761e
+g57	node.go	41	25	condition_negation	killed	survived	survived	survived,survived,survived	cdf4bfdf08815baef9496881
+g58	node.go	42	10	assignment_operator	killed	survived	survived	survived,survived,survived	000ab130a6b10423b8573bde
+g62	node.go	50	2	if_condition_false	killed	survived	survived	survived,survived,survived	71893dc17eee8bfd7c5a573f
+g65	node.go	52	3	function_call_removal	killed	untested	survived	survived,survived,survived	48e8bd46625c5a94f52a9a8f
+g66	node.go	53	3	zero_value_return_bool	killed	untested	survived	survived,survived,survived	444b73326c90d5d48f329e1a
+g67	node.go	55	2	zero_value_return_bool	killed	survived	survived	survived,survived,survived	f015dbe060663a1354f5240b
+g68	node.go	61	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout	4e46f87fd09e94e546287095
+g71	node.go	63	2	if_condition_false	killed	survived	survived	survived,survived,survived	9f727c11b7620c90f4c43f3b
+g74	node.go	64	3	function_call_removal	killed	untested	survived	survived,survived,survived	e21044ca9272257b8400d676
+g76	node.go	74	2	if_condition_false	killed	survived	survived	survived,survived,survived	1f96b900384dc70f59987299
+g80	node.go	75	3	zero_value_return_bool	killed	untested	survived	survived,survived,survived	f015dbe060663a1354f5240b
+g81	node.go	77	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout	48147a109062d85f243b3723
+g84	node.go	81	2	zero_value_return_bool	killed	survived	survived	survived,survived,survived	71a89374ddeda287096a4907
+g86	node_net.go	20	2	if_condition_true	killed	survived	survived	survived,survived,survived	17cff151974032c671ab9049
+g87	node_net.go	20	2	if_condition_false	killed	survived	survived	survived,survived,survived	6ce41ec4c8113e5c805271a6
+g88	node_net.go	20	2	negate_condition	killed	survived	survived	survived,survived,survived	551f20ad9fed944db6c74195
+g89	node_net.go	20	2	nil_check_removal	killed	survived	survived	survived,survived,survived	17cff151974032c671ab9049
+g90	node_net.go	20	16	condition_negation	killed	survived	survived	survived,survived,survived	551f20ad9fed944db6c74195
+g91	node_net.go	23	3	error_check_removal	killed	error	compile-error	compile-error	23a49126a5cb8eb0b75a71fc
+g92	node_net.go	23	3	if_condition_true	killed	error	compile-error	compile-error	1272e6d4878c760535b7f21b
+g93	node_net.go	23	3	if_condition_false	killed	error	compile-error	compile-error	71ef2da3b7ceb64a5be94ad0
+g94	node_net.go	23	3	negate_condition	killed	survived	survived	survived,survived,survived	c846ee409f05790b3d07b723
+g95	node_net.go	23	10	condition_negation	killed	survived	survived	survived,survived,survived	c846ee409f05790b3d07b723
+g96	node_net.go	24	4	zero_value_return_string	error	untested	survived	survived,survived,survived	ebcfad8762803815ffe416f9
+g97	node_net.go	27	2	loop_body_removal	killed	error	compile-error	compile-error	d76e95a1f24213cfc89dc5ed
+g98	node_net.go	27	2	loop_break_first	killed	survived	survived	survived,survived,survived	0a8e7ab096af9f0a0b00f895
+g99	node_net.go	28	3	if_condition_true	killed	survived	survived	survived,survived,survived	0fdee21aeb2f74050c6a65af
+g100	node_net.go	28	3	if_condition_false	killed	survived	survived	survived,survived,survived	1a7aba6a7ea646233d27914a
+g101	node_net.go	28	3	negate_condition	killed	survived	survived	survived,survived,survived	bd742da070911a4e31cf13b5
+g102	node_net.go	28	28	condition_negation	killed	survived	survived	survived,survived,survived	512704037fb6e81f7573fff1
+g103	node_net.go	28	28	boundary_value	killed	survived	survived	survived,survived,survived	ac89cacc7e38686acf4dc46d
+g106	node_net.go	28	48	logical_operator	killed	survived	survived	survived,survived,survived	572b61b8045ced5cfaead146
+g108	node_net.go	32	2	zero_value_return_string	error	survived	survived	survived,survived,survived	ebcfad8762803815ffe416f9
+g109	null.go	36	2	if_condition_true	killed	survived	survived	survived,survived,survived	70ed882fcd340a68ad78e090
+g110	null.go	36	2	if_condition_false	killed	survived	survived	survived,survived,survived	4fefd1c0d90895a21dd07789
+g111	null.go	36	2	negate_condition	killed	survived	survived	survived,survived,survived	357e589566042b16d290f9b6
+g112	null.go	36	2	nil_check_removal	killed	survived	survived	survived,survived,survived	70ed882fcd340a68ad78e090
+g113	null.go	36	11	condition_negation	killed	survived	survived	survived,survived,survived	357e589566042b16d290f9b6
+g114	null.go	42	2	if_condition_true	killed	survived	survived	survived,survived,survived	3a93c2911012f6e8a6282855
+g115	null.go	42	2	if_condition_false	killed	survived	survived	survived,survived,survived	fbd4f2249b25969a27bd582e
+g116	null.go	42	2	negate_condition	killed	survived	survived	survived,survived,survived	e1915bd44c1cb007149a3eed
+g117	null.go	42	9	condition_negation	killed	survived	survived	survived,survived,survived	e1915bd44c1cb007149a3eed
+g123	null.go	71	2	if_condition_true	killed	untested	survived	survived,survived,survived	f0fd8320351182ff80e25d6d
+g124	null.go	71	2	if_condition_false	killed	untested	survived	survived,survived,survived	ccc14ccc2fce4c6c36508ea6
+g125	null.go	71	2	negate_condition	killed	untested	survived	survived,survived,survived	87094fdc69001489473eec03
+g126	null.go	71	15	condition_negation	killed	untested	survived	survived,survived,survived	87094fdc69001489473eec03
+g127	null.go	72	3	zero_value_return_error	killed	error	compile-error	compile-error	4571264ba42ccf2bbd3cdac5
+g128	null.go	74	2	function_call_removal	killed	untested	survived	survived,survived,survived	2eaad24fcbba23557b8def94
+g132	null.go	91	2	if_condition_true	killed	untested	survived	survived,survived,survived	7e027d8f865592b46d2314a5
+g133	null.go	91	2	if_condition_false	killed	untested	survived	survived,survived,survived	f8d06e227b0f0fdd10177a4a
+g134	null.go	91	2	negate_condition	killed	untested	survived	survived,survived,survived	881d43677c9863b77fd83874
+g135	null.go	91	9	condition_negation	killed	untested	survived	survived,survived,survived	881d43677c9863b77fd83874
+g136	null.go	95	10	assignment_operator	killed	error	no-source		
+g140	null.go	111	2	if_condition_true	killed	error	compile-error	compile-error	db5fdd22f7e75352259b3232
+g141	null.go	111	2	if_condition_false	killed	error	compile-error	compile-error	d04114ef88bc0c6abd2decfc
+g143	null.go	116	11	assignment_operator	killed	error	no-source		
+g145	sql.go	17	2	swap_case_bodies	invalid	error	no-source		
+g146	sql.go	20	2	swap_case_bodies	invalid	timeout	killed	killed,killed,killed	4b96719dd69b72118d1bd696
+g151	sql.go	28	3	error_check_removal	killed	error	compile-error	compile-error	1543d044336b0bc25df67c30
+g156	sql.go	32	9	assignment_operator	killed	error	no-source		
+g157	sql.go	34	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	32c58bb19dfbf567294e94e5
+g159	sql.go	36	3	if_condition_false	killed	survived	survived	survived,survived,survived	6a814e70bfff19c46a742fd3
+g166	sql.go	45	3	function_call_removal	killed	survived	survived	survived,survived,survived	81bdf201c6830514187421c5
+g171	time.go	35	27	variable_replacement	killed	survived	no-source		
+g172	time.go	35	32	variable_replacement	killed	survived	no-source		
+g173	time.go	36	6	assignment_operator	killed	survived	survived	survived,survived,survived	b94b0d4f9380f3db8a7a5251
+g174	time.go	36	16	arithmetic_flip	error	killed	killed	killed,killed,killed	8d200192812c4a5681cbe104
+g175	time.go	37	7	assignment_operator	killed	survived	survived	survived,survived,survived	a5f09036fea426974e23ee3d
+g177	time.go	37	14	binary_math	error	killed	killed	killed,killed,killed	b2810e44a19a818f02ec6a39
+g178	time.go	37	26	arithmetic_flip	error	killed	killed	killed,killed,killed	e84fbeb9cba6a228a7f3b49d
+g182	time.go	46	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout	9ca3e3ac7e1c3d82ae8e0851
+g188	time.go	54	5	assignment_operator	killed	error	no-source		
+g190	time.go	60	2	if_condition_false	killed	survived	survived	survived,survived,survived	addcda1f433c70197257a715
+g193	time.go	61	3	function_call_removal	killed	survived	survived	survived,survived,survived	6972a038b9447e21f64d0b64
+g194	time.go	61	20	sign_toggle	killed	survived	survived	survived,survived,survived	ab7dbde15e6bb229f7d9f88f
+g195	time.go	63	28	arithmetic_flip	error	killed	killed	killed,killed,killed	579e915846d9142c266605b2
+g196	time.go	63	34	arithmetic_flip	error	killed	killed	killed,killed,killed	e9a83b67893e0e490f19048d
+g203	time.go	68	25	arithmetic_flip	error	survived	survived	survived,survived,survived	7681c36e2ae1a37e4a84fb8d
+g204	time.go	68	30	binary_math	error	killed	killed	killed,killed,killed	7d44797f65a1c5e086ab1651
+g205	time.go	68	40	binary_math	error	killed	killed	killed,killed,killed	0b9fdda43a91a76e6aa79ae1
+g207	time.go	82	2	defer_removal	killed	untested	survived	survived,survived,survived	3678c1a08d61eeffe303efff
+g208	time.go	83	2	function_call_removal	killed	untested	survived	survived,survived,survived	34ed9b81a6b1b3a64e12d7c4
+g209	time.go	88	2	if_condition_true	killed	untested	survived	survived,survived,survived	beac10133b294ff641647c5c
+g210	time.go	88	2	if_condition_false	killed	untested	survived	survived,survived,survived	517c0b7df023fc3f329d65a6
+g211	time.go	88	2	negate_condition	killed	untested	survived	survived,survived,survived	f58176471ada402cd72556c7
+g212	time.go	88	14	condition_negation	killed	untested	survived	survived,survived,survived	f58176471ada402cd72556c7
+g213	time.go	89	3	function_call_removal	killed	untested	survived	survived,survived,survived	f9b2fa9331902cbc95368b87
+g214	time.go	89	20	sign_toggle	killed	untested	survived	survived,survived,survived	df9fb913f160d5cfb392dfc7
+g215	time.go	91	22	binary_math	error	untested	survived	survived,survived,survived	9925d9a7bfc6770f12dbbeff
+g217	time.go	97	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout	3263661f7d7c86bd1817bea8
+g225	time.go	106	7	assignment_operator	killed	survived	survived	survived,survived,survived	12ccf8475fac71032d74f833
+g226	time.go	106	18	binary_math	killed	survived	survived	survived,survived,survived	59110c9f3d1d665f46ebe758
+g230	time.go	109	32	binary_math	error	killed	killed	killed,killed,killed	f65f63fa228980e36a9bbe41
+g231	time.go	110	2	if_condition_true	killed	error	compile-error	compile-error	e5bed8dd3a747c26f77a5325
+g232	time.go	110	2	if_condition_false	killed	error	compile-error	compile-error	3c4281e81d0901d55703f93d
+g233	time.go	110	2	negate_condition	killed	survived	survived	survived,survived,survived	9bfada95972a08b9a45ddbcd
+g234	time.go	110	12	condition_negation	killed	survived	survived	survived,survived,survived	9bfada95972a08b9a45ddbcd
+g235	time.go	111	12	assignment_operator	killed	survived	survived	survived,survived,survived	88a73f58f1440c9f8ffd6a6e
+g236	time.go	120	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	822a02b1a3b9b653ecb9842b
+g239	time.go	123	52	binary_math	error	killed	killed	killed,killed,killed	66fb4f5ab774f59ae9c87891
+g240	time.go	124	5	assignment_operator	killed	survived	survived	survived,survived,survived	2e24b3f4056a904cfc134e1e
+g241	time.go	125	2	swap_case_bodies	invalid	survived	survived	survived,survived,survived	bf49bc0385a1670bbb071eff
+g242	time.go	127	5	assignment_operator	killed	untested	survived	survived,survived,survived	01c6261322091ea34ba2b527
+g243	time.go	127	17	binary_math	error	untested	survived	survived,survived,survived	ece8ab9ef9870bdc4bec6d87
+g244	time.go	127	22	arithmetic_flip	error	untested	survived	survived,survived,survived	bb3ee1c398ac68c46230b539
+g245	time.go	127	29	arithmetic_flip	error	untested	survived	survived,survived,survived	1317576d805500e7c72eb4d8
+g248	time.go	131	51	binary_math	error	killed	killed	killed,killed,killed	294ba409cb71efac19c5a725
+g250	time.go	132	5	assignment_operator	killed	survived	survived	survived,survived,survived	097c6818e88f9ca6980bfed3
+g255	util.go	15	3	panic_removal	killed	untested	survived	survived,survived,survived	3e1fc55fa5ee091b523e167a
+g256	util.go	15	3	function_call_removal	killed	untested	survived	survived,survived,survived	3e1fc55fa5ee091b523e167a
+g257	util.go	40	11	variable_replacement	killed	survived	no-source		
+g258	util.go	40	15	variable_replacement	killed	survived	no-source		
+g261	util.go	43	13	binary_math	error	killed	killed	killed,killed,killed	32a86f3032e37b3947f7fcc3
+g262	util.go	43	19	binary_math	error	killed	killed	killed,killed,killed	3b400ffac61942d2aee6768f
+g266	util.go	47	14	variable_replacement	killed	survived	no-source		
+g267	util.go	47	17	variable_replacement	killed	survived	no-source		
+g268	util.go	48	23	variable_replacement	error	killed	killed	killed,killed,killed	e9db79b5e81cfbf88e88a682
+g269	util.go	48	29	variable_replacement	error	killed	killed	killed,killed,killed	b89152bd71f7f4fa180b0c8d
+g270	uuid.go	42	25	arithmetic_flip	killed	timeout	timeout	timeout,timeout,timeout	bab441dab9aba48d0d826112
+g271	uuid.go	102	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	ed6b08b992ad8c152caef047
+g274	uuid.go	103	3	if_condition_false	killed	survived	survived	survived,survived,survived	b16836e29d27a5d1a5dec101
+g275	uuid.go	109	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	86aabe600bd452ee8cb9b10a
+g277	uuid.go	113	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	525e9f6c7568817c55e81c55
+g278	uuid.go	115	3	loop_body_removal	killed	error	compile-error	compile-error	ce56e927301944eebbc90b9a
+g283	uuid.go	117	4	if_condition_true	killed	error	compile-error	compile-error	e78ac892ee2812d65569025b
+g284	uuid.go	117	4	if_condition_false	killed	error	compile-error	compile-error	366423e7020359a02a7b3a7b
+g285	uuid.go	122	2	switch_remove_default	error	killed	killed	killed,killed,killed	962ab3b26071a0036541128a
+g294	uuid.go	128	3	error_return_nil	error	killed	killed	killed,killed,killed	a71a87db32c8da7f90b77e63
+g295	uuid.go	131	2	loop_body_removal	killed	error	compile-error	compile-error	ce9ff6cad1ee61bf2e8f49e4
+g298	uuid.go	139	3	if_condition_true	killed	error	compile-error	compile-error	100c4d289012b170ce3c623a
+g299	uuid.go	139	3	if_condition_false	killed	error	compile-error	compile-error	3e1fc8f8ab8ddaf7081905a2
+g300	uuid.go	140	4	error_return_nil	error	killed	killed	killed,killed,killed	4f1b023f6f82c4de0771a70a
+g301	uuid.go	142	11	assignment_operator	killed	survived	survived	survived,survived,survived	b6059288ad712d08f97f7d97
+g302	uuid.go	152	2	swap_case_bodies	invalid	error	compile-error	compile-error	2fc034d788859e16e45c1af0
+g304	uuid.go	153	3	if_condition_true	killed	error	compile-error	compile-error	5988f83445c457f148b8e6f9
+g305	uuid.go	153	3	if_condition_false	killed	error	compile-error	compile-error	d7bc4cfc98aed44ef19e8f4c
+g306	uuid.go	157	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	430c895d8b3c6da76380d579
+g308	uuid.go	159	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	8dc9a4125170b80f2163f233
+g311	uuid.go	161	3	loop_body_removal	killed	error	compile-error	compile-error	3c3a7588d86e145ea48830b8
+g318	uuid.go	163	4	if_condition_true	killed	error	compile-error	compile-error	ef44e7c4ab6e4884602e2386
+g319	uuid.go	163	4	if_condition_false	killed	error	compile-error	compile-error	5e00fb36c352d75964348159
+g320	uuid.go	168	2	switch_remove_default	error	killed	killed	killed,killed,killed	3e86e71d4b8b8a59ad8d0eed
+g329	uuid.go	174	3	error_return_nil	error	killed	killed	killed,killed,killed	9260d0c35c2d8d798c302833
+g330	uuid.go	176	2	loop_body_removal	killed	error	compile-error	compile-error	639376a5334838cc5337510c
+g333	uuid.go	184	3	if_condition_true	killed	error	compile-error	compile-error	2b351441a9c3d8ec75a2e534
+g334	uuid.go	184	3	if_condition_false	killed	error	compile-error	compile-error	a4fe5da37c525ae5e89b7e6d
+g335	uuid.go	185	4	error_return_nil	error	killed	killed	killed,killed,killed	e9fce7f6da616ed810075f49
+g336	uuid.go	187	11	assignment_operator	killed	survived	survived	survived,survived,survived	4d07bf67d71cd245a29be411
+g338	uuid.go	196	2	if_condition_false	killed	survived	survived	survived,survived,survived	69be5f6d8bdb9efe6ad2c62b
+g341	uuid.go	197	3	panic_removal	killed	untested	survived	survived,survived,survived	2492216de2d987798dd21456
+g342	uuid.go	197	3	function_call_removal	killed	untested	survived	survived,survived,survived	2492216de2d987798dd21456
+g344	uuid.go	205	6	assignment_operator	killed	error	no-source		
+g345	uuid.go	206	2	error_return_nil	error	survived	survived	survived,survived,survived	b53ae5bd3fc7c13bca0e2542
+g347	uuid.go	211	2	if_condition_false	killed	survived	survived	survived,survived,survived	885eb9e0c74b72c76f42a8f5
+g350	uuid.go	212	3	panic_removal	killed	untested	survived	survived,survived,survived	d855dde9d37c1ac719614773
+g351	uuid.go	212	3	function_call_removal	killed	untested	survived	survived,survived,survived	d855dde9d37c1ac719614773
+g352	uuid.go	229	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	49394628bb46273de052a34a
+g356	uuid.go	236	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	39c89c0fc44341854a9e0c2a
+g360	uuid.go	237	18	logical_operator	killed	survived	survived	survived,survived,survived	686eb05162f06d415bf27496
+g364	uuid.go	243	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	40217fb8f81eb05394506580
+g373	uuid.go	246	4	if_condition_true	killed	error	compile-error	compile-error	9fc0a7ce24cf079a3eaa3652
+g374	uuid.go	246	4	if_condition_false	killed	error	compile-error	compile-error	4fb42f7d03b73fae8fe3f76f
+g377	uuid.go	256	2	if_condition_false	killed	survived	survived	survived,survived,survived	8e71117c9c5f89eabe09bb04
+g382	uuid.go	257	18	logical_operator	killed	survived	survived	survived,survived,survived	9ae0ffc51bf66d6141b6e5b3
+g384	uuid.go	257	34	logical_operator	killed	survived	survived	survived,survived,survived	0dd023b2a2fd8d38f8fe8bf4
+g386	uuid.go	257	50	logical_operator	killed	survived	survived	survived,survived,survived	a5b6a7a8ea65c93ba07a1bfd
+g388	uuid.go	260	3	loop_body_removal	killed	error	compile-error	compile-error	6bf8a148c9eae346fc5967cd
+g389	uuid.go	260	3	loop_break_first	killed	survived	survived	survived,survived,survived	2802218fb1f34912d3c37360
+g392	uuid.go	281	14	arithmetic_flip	error	killed	killed	killed,killed,killed	88c64ce5d28530e0138f1218
+g401	uuid.go	302	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	7d46f391052e802f945ed9c1
+g404	uuid.go	304	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	59353fbe1c307708a5f8aaab
+g407	uuid.go	306	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	ade0c61f8bafa0784eccd3d5
+g412	uuid.go	319	2	if_condition_true	killed	untested	survived	survived,survived,survived	f7d8e73dc66eae321af750ea
+g413	uuid.go	319	2	if_condition_false	killed	untested	survived	survived,survived,survived	fe9a78d863c87c8faa3bfdd0
+g414	uuid.go	319	2	negate_condition	killed	untested	survived	survived,survived,survived	49fbbc7bda82bcc2f7d03514
+g415	uuid.go	319	7	condition_negation	killed	untested	survived	survived,survived,survived	49fbbc7bda82bcc2f7d03514
+g416	uuid.go	319	7	boundary_value	killed	untested	survived	survived,survived,survived	e4f371a9d815c22215bcd249
+g417	uuid.go	327	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	3e8fc5872c7072f7ef8c878b
+g418	uuid.go	329	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	bea37d04d60fb9d93a47e649
+g419	uuid.go	331	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	bada3af0a7133a6f35c8df7c
+g420	uuid.go	333	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	02035b0a8809b02a519b24bd
+g421	uuid.go	335	2	swap_case_bodies	invalid	killed	killed	killed,killed,killed	db245ce5c7ad4ceeb5eb8b89
+g424	uuid.go	348	2	if_condition_false	killed	timeout	killed	killed,killed,killed	deb312a5152c1fad5e0d923b
+g425	uuid.go	348	2	negate_condition	killed	timeout	killed	killed,killed,killed	3da6e78b47532565245c7748
+g427	uuid.go	348	7	condition_negation	killed	timeout	killed	killed,killed,killed	3da6e78b47532565245c7748
+g428	uuid.go	352	9	assignment_operator	killed	error	no-source		
+g431	uuid.go	378	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout	8a35850a2b1e1c154b22e093
+g434	uuid.go	389	2	loop_body_removal	killed	error	compile-error	compile-error	e3d935a1d6d472c995d21c4c
+g435	uuid.go	389	2	loop_break_first	killed	untested	survived	survived,survived,survived	aad4859e13e12f9c10821187
+g436	uuid.go	390	15	assignment_operator	killed	untested	survived	survived,survived,survived	eb9d3caf71dd5a856cd295e0
+g437	version1.go	22	2	error_check_removal	killed	error	compile-error	compile-error	8a9333e8e765f96bcea120ed
+g439	version1.go	22	2	if_condition_false	killed	survived	survived	survived,survived,survived	dec65997f11ade2c0838b6cc
+g442	version1.go	23	3	error_return_nil	error	untested	survived	survived,survived,survived	302ad47cb02c1a24d8580460
+g443	version1.go	26	24	binary_math	error	killed	killed	killed,killed,killed	8f9c038b246f708dff009c77
+g444	version1.go	27	25	binary_math	error	survived	survived	survived,survived,survived	5a719a1a22ceba2b77f668c2
+g445	version1.go	27	32	binary_math	error	survived	survived	survived,survived,survived	d4c2248571f403ba9c6eafa9
+g446	version1.go	28	24	binary_math	error	survived	survived	survived,survived,survived	9ae0250f1432445a35aaf0ae
+g447	version1.go	28	31	binary_math	error	survived	survived	survived,survived,survived	98f408092ab5f57b7f6b4c47
+g448	version1.go	31	2	function_call_removal	killed	error	compile-error	compile-error	7ccd40935253617080fed60f
+g449	version1.go	32	2	function_call_removal	killed	error	compile-error	compile-error	b647f4275c89343f71603f2c
+g451	version1.go	34	2	function_call_removal	killed	error	compile-error	compile-error	ed0774632cadff75bc076bf3
+g453	version1.go	37	2	if_condition_true	killed	survived	survived	survived,survived,survived	045689890e0b787d52baedb1
+g454	version1.go	37	2	if_condition_false	killed	survived	survived	survived,survived,survived	d47a24a7e204cb15adcac95f
+g455	version1.go	37	2	negate_condition	killed	survived	survived	survived,survived,survived	bba72cd6ae48fdfb5ca20b03
+g456	version1.go	37	12	condition_negation	killed	survived	survived	survived,survived,survived	bba72cd6ae48fdfb5ca20b03
+g457	version1.go	38	3	function_call_removal	killed	survived	survived	survived,survived,survived	8bdd12c812fd44050e0e250b
+g458	version1.go	40	2	function_call_removal	killed	survived	survived	survived,survived,survived	c15cbe9cd40990bc2c0e7f10
+g459	version1.go	41	2	function_call_removal	killed	timeout	timeout	timeout,timeout,timeout	e9a0b7e296e513e44693c80f
+g462	version4.go	50	2	error_check_removal	killed	error	compile-error	compile-error	f579ec19663ac3223e596b57
+g467	version4.go	51	3	error_return_nil	error	killed	killed	killed,killed,killed	68477cf55e771c3ea2cc82fa
+g469	version4.go	53	21	binary_math	error	killed	killed	killed,killed,killed	4011a6f8385d273d532ceb84
+g470	version4.go	53	29	binary_math	error	killed	killed	killed,killed,killed	a7cd51a33783d499741f1b4d
+g472	version4.go	54	21	binary_math	error	killed	killed	killed,killed,killed	4dfe3c786b8801ebd9c00d75
+g473	version4.go	54	29	binary_math	error	killed	killed	killed,killed,killed	29c3e658e09d74b90ebddc70
+g475	version4.go	61	2	if_condition_true	killed	survived	survived	survived,survived,survived	64246d17813690f787d50b50
+g476	version4.go	61	2	if_condition_false	killed	timeout	timeout	timeout,timeout,timeout	cab6f66549195b5f6eb9313d
+g477	version4.go	61	2	negate_condition	killed	timeout	timeout	timeout,timeout,timeout	c469924e1b692d31caec69a9
+g478	version4.go	61	13	condition_negation	killed	timeout	timeout	timeout,timeout,timeout	c469924e1b692d31caec69a9
+g483	version4.go	64	4	function_call_removal	killed	timeout	timeout	timeout,timeout,timeout	73f91da80cd49f656efc5cf7
+g484	version4.go	65	4	error_return_nil	error	killed	killed	killed,killed,killed	da9a7cb7b2c745f3500dbe05
+g485	version4.go	67	11	assignment_operator	killed	timeout	timeout	timeout,timeout,timeout	8f8891650871078915ce783f
+g487	version4.go	69	37	arithmetic_flip	killed	timeout	timeout	timeout,timeout,timeout	e5e9cda8ad0b04e16dcb19f3
+g488	version4.go	70	10	assignment_operator	killed	timeout	timeout	timeout,timeout,timeout	d493260c90df9af1edc6f51b
+g489	version4.go	71	2	function_call_removal	killed	timeout	timeout	timeout,timeout,timeout	a01f3119b9a6ecdd259e1e98
+g491	version4.go	73	21	binary_math	error	killed	killed	killed,killed,killed	ead2c03d2906a471a704bb70
+g492	version4.go	73	29	binary_math	error	killed	killed	killed,killed,killed	3224dd34808d7fae9f3e58db
+g494	version4.go	74	21	binary_math	error	killed	killed	killed,killed,killed	051875bd59bb8b3ecd09aa2d
+g495	version4.go	74	29	binary_math	error	killed	killed	killed,killed,killed	f96f9cd932b4b57ef739f92a
+g496	version6.go	26	2	error_check_removal	killed	error	compile-error	compile-error	b7af8f3fc5f2409b460ec4e5
+g498	version6.go	26	2	if_condition_false	killed	survived	survived	survived,survived,survived	8f02eef6feb8428d8fa17fb9
+g501	version6.go	27	3	error_return_nil	error	untested	survived	survived,survived,survived	10098ffc23c2ddd00948f2fd
+g502	version6.go	41	2	error_check_removal	killed	error	compile-error	compile-error	394bbd452aa506993acaa7ac
+g504	version6.go	41	2	if_condition_false	killed	survived	survived	survived,survived,survived	1a0676dd8c2e663230aa2bae
+g507	version6.go	42	3	error_return_nil	error	untested	survived	survived,survived,survived	3763cb7b466e93291f9102f1
+g508	version6.go	65	26	binary_math	error	killed	killed	killed,killed,killed	9d3389ec30b1fe3d0cc6d694
+g509	version6.go	65	33	binary_math	error	killed	killed	killed,killed,killed	b05aeded7da3130cf2a72944
+g510	version6.go	66	25	binary_math	error	killed	killed	killed,killed,killed	0eb96e872863c5a13e250d5d
+g511	version6.go	66	32	binary_math	error	killed	killed	killed,killed,killed	c5c56d1202583c2a948f06bc
+g513	version6.go	70	2	function_call_removal	killed	error	compile-error	compile-error	da4dd96f08674985a1bc1ebc
+g514	version6.go	71	2	function_call_removal	killed	error	compile-error	compile-error	75a1ca48f5000028012852fb
+g518	version6.go	76	2	if_condition_true	killed	survived	survived	survived,survived,survived	e23a85d0a2da6d8e738b2aea
+g519	version6.go	76	2	if_condition_false	killed	survived	survived	survived,survived,survived	32122a34318d5ccc25eb3f7d
+g520	version6.go	76	2	negate_condition	killed	survived	survived	survived,survived,survived	f91f1d3346b5c0d46b6f0d08
+g521	version6.go	76	12	condition_negation	killed	survived	survived	survived,survived,survived	f91f1d3346b5c0d46b6f0d08
+g522	version6.go	77	3	function_call_removal	killed	survived	survived	survived,survived,survived	a6a155b8840cb95f0a6d7975
+g523	version6.go	79	2	function_call_removal	killed	survived	survived	survived,survived,survived	5af6a8bee6aaf84907855f0a
+g524	version6.go	80	2	function_call_removal	killed	timeout	timeout	timeout,timeout,timeout	f2a991908db128dd9039457b
+g525	version7.go	25	2	error_check_removal	killed	error	compile-error	compile-error	0041d6d322f81e3a204ebcc3
+g527	version7.go	25	2	if_condition_false	killed	survived	survived	survived,survived,survived	7796582456d0696eb9d064b7
+g530	version7.go	26	3	error_return_nil	error	untested	survived	survived,survived,survived	fda149f66bf22b7ba18ae867
+g532	version7.go	37	2	error_check_removal	killed	error	compile-error	compile-error	0096bf2873bc78c9276aa13b
+g533	version7.go	37	2	if_condition_true	killed	survived	survived	survived,survived,survived	273fda8cfc1a51f34f029da8
+g537	version7.go	38	3	error_return_nil	error	killed	killed	killed,killed,killed	419cb9f7c71e40caf84e617e
+g538	version7.go	41	2	function_call_removal	killed	survived	survived	survived,survived,survived	a7b84e52c793e5d104cdcf69
+g541	version7.go	66	19	binary_math	killed	survived	survived	survived,survived,survived	a06bf2b8e4bd9a35b03033d5
+g543	version7.go	67	19	binary_math	killed	survived	survived	survived,survived,survived	c2552ed5c648adc810c9f0a0
+g545	version7.go	68	19	binary_math	killed	survived	survived	survived,survived,survived	81a343c2f8953e97a0edbed3
+g547	version7.go	69	19	binary_math	killed	survived	survived	survived,survived,survived	71ac470b7fdb3b2cafc81a69
+g549	version7.go	70	19	binary_math	killed	survived	survived	survived,survived,survived	696f7ef60a6d250aa8b0c64f
+g556	version7.go	88	19	variable_replacement	killed	survived	no-source		
+g557	version7.go	88	26	variable_replacement	killed	survived	no-source		
+g559	version7.go	90	2	defer_removal	killed	timeout	timeout	timeout,timeout,timeout	a451e6a0f2a4bdd2997cad45
+g560	version7.go	93	8	assignment_operator	killed	survived	survived	survived,survived,survived	3425113afaa260d5b3dae44a
+g561	version7.go	93	15	arithmetic_flip	error	survived	survived	survived,survived,survived	08473fbb6c903b4c9331c062
+g562	version7.go	95	6	assignment_operator	killed	survived	survived	survived,survived,survived	6c17f83d332c202cebb65a3c
+g563	version7.go	95	14	arithmetic_flip	error	killed	killed	killed,killed,killed	fe4db7806dbc34882c7cbe68
+g565	version7.go	95	21	arithmetic_flip	error	killed	killed	killed,killed,killed	50d9d4ddb60b565793ff80d5
+g566	version7.go	95	36	binary_math	error	killed	killed	killed,killed,killed	a359b0f80a1b393e0465d933
+g567	version7.go	96	9	variable_replacement	killed	error	killed	killed,killed,killed	902b296422e5704798c52374
+g571	version7.go	97	2	if_condition_true	killed	survived	survived	survived,survived,survived	98058bdb015cb3ded9910258
+g573	version7.go	97	2	negate_condition	killed	survived	survived	survived,survived,survived	4361ef398523e4345d96f04f
+g574	version7.go	97	5	variable_replacement	killed	survived	survived	survived,survived,survived	65e92ad7a6d17957ddc16334
+g575	version7.go	97	9	condition_negation	killed	survived	survived	survived,survived,survived	4361ef398523e4345d96f04f
+g578	version7.go	98	20	arithmetic_flip	error	killed	killed	killed,killed,killed	596c19d5fef3c89413ac7dd2
+m5	marshal.go	34	0	branch/if	survived	untested	survived	survived,survived,survived	8f7128fe2c3a25d3021723fa
+m7	node.go	51	0	branch/if	survived	untested	survived	survived,survived,survived	1e41228416d7dcafedfcc827
+m8	node.go	64	0	branch/if	survived	untested	survived	survived,survived,survived	e21044ca9272257b8400d676
+m9	node.go	75	0	branch/if	survived	untested	survived	survived,survived,survived	c809400980b597202cec3ece
+m13	node.go	51	0	statement/remove	survived	untested	survived	survived,survived,survived	e00bd337d7940b5fba1e47ec
+m14	node.go	52	0	statement/remove	survived	untested	survived	survived,survived,survived	d54d7c026b5a975b437044e0
+m15	node_net.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	aa2f40b7801e904dd6f2bfb9
+m26	null.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	db0d9f533980b082c5d8ff42
+m27	null.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	2fa50152a3c165c99db9de38
+m28	null.go	0	0	numbers/decrementer	survived	untested	survived	survived,survived,survived	dbaf263f2cba61762d8bdd27
+m29	null.go	0	0	numbers/incrementer	survived	untested	survived	survived,survived,survived	71dcfefb043bb6ff914facc9
+m30	null.go	0	0	statement/remove	survived	no-emitted-source	survived	survived,survived,survived	aaa97ba7b6d7e4b95bf3bad0
+m33	null.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived	fd1ca06d0fdec966b1c8405e
+m34	null.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived	c4b18979bb94d2c2c4f40480
+m35	null.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived	6dd4e24a760eaacbc2dddaae
+m36	null.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived	73ade6f6618b5f3b55efaada
+m37	null.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived	80e6490ffcf0d4de1dbed8b0
+m43	sql.go	31	0	statement/remove	survived	no-emitted-source	survived	survived,survived,survived	103b4af67d9ac319ce670267
+m46	time.go	127	0	arithmetic/base	survived	untested	survived	survived,survived,survived	1317576d805500e7c72eb4d8
+m47	time.go	127	0	arithmetic/base	survived	untested	survived	survived,survived,survived	bb3ee1c398ac68c46230b539
+m48	time.go	91	0	arithmetic/bitwise	survived	untested	survived	survived,survived,survived	9925d9a7bfc6770f12dbbeff
+m50	time.go	127	0	arithmetic/bitwise	survived	untested	survived	survived,survived,survived	ece8ab9ef9870bdc4bec6d87
+m52	time.go	89	0	branch/if	survived	untested	survived	survived,survived,survived	f9b2fa9331902cbc95368b87
+m58	time.go	126	0	numbers/decrementer	survived	untested	survived	survived,survived,survived	df82efcfbc04bf57c00e1974
+m60	time.go	127	0	numbers/decrementer	survived	untested	survived	survived,survived,survived	5b8d275d406349c6904cbc63
+m64	time.go	88	0	numbers/incrementer	survived	untested	survived	survived,survived,survived	3fb2989ef05c27306f24e28a
+m74	time.go	126	0	numbers/incrementer	survived	untested	survived	survived,survived,survived	b4a40b724536ec59b9e5221a
+m76	time.go	127	0	numbers/incrementer	survived	untested	survived	survived,survived,survived	4db3a0e79a044f217f59983d
+m81	time.go	83	0	statement/remove	survived	untested	survived	survived,survived,survived	bbb40a85bd6d160fcea57640
+m82	time.go	127	0	statement/remove	survived	untested	survived	survived,survived,survived	f927914f3595ab9c01298bba
+m83	util.go	15	0	branch/if	survived	untested	survived	survived,survived,survived	7130f4e62c5e6948f6b123b4
+m318	uuid.go	0	0	branch/case	survived	no-emitted-source	survived	survived,survived,survived	49c1dec28ab335f4109f0a8e
+m319	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	bb1319053a8d0b24a13d829d
+m320	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	02716f0aa69438660f83907f
+m321	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	a440c66171438cc9ddf9a654
+m322	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	8f9c5980a0e47367023e7284
+m323	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	4af7bb86b422f9d65ab24ac8
+m324	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	342bdb448b85d4b2069cb4aa
+m325	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	54950ab87b34aa526a8dae9a
+m326	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	0a86a3e193cf345060b46b2c
+m327	uuid.go	0	0	branch/if	survived	untested	survived	survived,survived,survived	54905248f9017cc3958b1ea5
+m328	uuid.go	0	0	expression/comparison	survived	untested	survived	survived,survived,survived	e4f371a9d815c22215bcd249
+m338	uuid.go	0	0	loop/range_break	survived	untested	survived	survived,survived,survived	1263f22303a26cd6ee052102
+m341	uuid.go	0	0	numbers/decrementer	survived	untested	survived	survived,survived,survived	2ef25e38c8d478718f95151e
+m342	uuid.go	0	0	numbers/decrementer	survived	untested	survived	survived,survived,survived	d17d501ea50ee88f777d63cc
+m361	uuid.go	0	0	numbers/decrementer	survived	untested	survived	survived,survived,survived	99a9c8a37c38185aa8a71726
+m364	uuid.go	0	0	numbers/incrementer	survived	untested	survived	survived,survived,survived	a302fbb675e7f48f79d46aa4
+m365	uuid.go	0	0	numbers/incrementer	survived	untested	survived	survived,survived,survived	8f1466dc60fcccebf636d568
+m385	uuid.go	0	0	numbers/incrementer	survived	untested	survived	survived,survived,survived	84b55fa7dd4402c4e001228c
+m388	uuid.go	0	0	statement/remove	survived	untested	survived	survived,survived,survived	4128a653fbba42f81f2f4d70
+m394	version1.go	23	0	branch/if	survived	untested	survived	survived,survived,survived	6ba5a1a730f15a6a60e7460b
+m413	version6.go	27	0	branch/if	survived	untested	survived	survived,survived,survived	178541b799863a16cc9eb266
+m414	version6.go	42	0	branch/if	survived	untested	survived	survived,survived,survived	9eb6cfadcf9018476779efcc
+m419	version7.go	96	0	arithmetic/base	survived	errored	flaky	survived,killed,survived	ba51cf9764eb91136138dae4
+m424	version7.go	26	0	branch/if	survived	untested	survived	survived,survived,survived	327e465d2b2ee1883d3f37ca
+m432	version7.go	95	0	numbers/decrementer	survived	killed	flaky	killed,killed,survived	8a468ce7db8258d22df3e50a
+m440	version7.go	40	0	statement/remove	survived	no-emitted-source	survived	survived,survived,survived	b612738373e38ff955cf526d
+m441	version7.go	0	0	statement/remove	survived	no-emitted-source	survived	survived,survived,survived	a2d786e453e5644b854d9615
+m442	version7.go	94	0	statement/remove	survived	no-emitted-source	survived	survived,survived,survived	def1fc4911708846c9cfaf65
+m449	dce.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	e8ef28371588940551535603
+m450	dce.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	2182c9136c698a5a67fe800d
+m451	dce.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	a420a6480d36b2118ba8a6e0
+m454	dce.go	0	0	numbers/decrementer	killed	compile-error	compile-error	compile-error	ed741bfc8dcd6c24fadc4fb6
+m456	dce.go	0	0	numbers/decrementer	killed	compile-error	compile-error	compile-error	c0b9a9c91142fcd87766095d
+m458	dce.go	0	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	f92d8c4e8effa37010626b3b
+m459	dce.go	0	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	071cac4c77e9a49bd1225463
+m466	dce.go	0	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	30f33aad6345f9048d910bfc
+m489	hash.go	0	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	dd7f6898fd03e46a7032b8d7
+m502	node.go	14	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	893481889f0b6918ebc7bb9f
+m503	node.go	15	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	bbfe933a3f47e10269167a76
+m506	node.go	14	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	64e8b9455a09efd6f091a4b9
+m507	node.go	15	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	3a345bb21f906a3573f787a4
+m520	node_net.go	0	0	branch/if	killed	compile-error	compile-error	compile-error	998e90b46802117d258185ce
+m521	node_net.go	0	0	branch/if	killed	compile-error	compile-error	compile-error	42e01b7c91c9935a6968f5fe
+m529	sql.go	21	0	branch/case	killed	no-emitted-source	compile-error	compile-error	644f32874b48531a99535cc9
+m530	sql.go	35	0	branch/case	killed	no-emitted-source	killed	killed,killed,killed	25c61a9652954889df769389
+m563	time.go	121	0	branch/case	killed	compile-error	compile-error	compile-error	e63c094484b0c0db7ed1e878
+m564	time.go	126	0	branch/case	killed	compile-error	compile-error	compile-error	70b37506a2c044fe23914a4d
+m565	time.go	128	0	branch/case	killed	no-emitted-source	compile-error	compile-error	b818b4e3964dc72afe861416
+m567	time.go	53	0	branch/if	killed	no-emitted-source	killed	killed,killed,killed	7d4788224fc13598730d70fa
+m569	time.go	104	0	branch/if	killed	compile-error	compile-error	compile-error	29ebe057ca3a044c90ed6178
+m578	time.go	60	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	9774d867d9a9e95f6dda79ee
+m581	time.go	88	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	be441af36808116361d8ecfc
+m583	time.go	104	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	66b8624ef23687c251217396
+m584	time.go	106	0	numbers/decrementer	killed	compile-error	compile-error	compile-error	78ad296be8f5d87b0d50dce3
+m585	time.go	111	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	958befbd3fcf19570b55216e
+m587	time.go	121	0	numbers/decrementer	killed	compile-error	compile-error	compile-error	52a4e839d0991b2a3207d7c1
+m595	time.go	125	0	numbers/decrementer	killed	compile-error	compile-error	compile-error	1b62be410454aae262501583
+m596	time.go	129	0	numbers/decrementer	killed	compile-error	compile-error	compile-error	4613b588f6f62469714833ce
+m615	time.go	106	0	numbers/incrementer	killed	compile-error	compile-error	compile-error	0dd79e5bd988809e8b24cae3
+m616	time.go	120	0	numbers/incrementer	killed	compile-error	compile-error	compile-error	0bab03a01f32d27afdb8e72c
+m638	time.go	105	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	3862385b8a1a977e1dc7af9c
+m648	util.go	20	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	ee12137491e37023d4b9d175
+m650	util.go	24	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	e585b89d7134627613249ceb
+m676	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	6c2fad254a4fe30757079048
+m677	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	8f9bd12544aaec771266e736
+m678	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	4d29f5f0c43ff78c0b58fe27
+m679	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	7219b833c99b40b265aca459
+m680	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	379c48349ec1403578dbd5f3
+m681	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	132871a3a178b357d7fe2702
+m682	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	72a78a7d776689499358f609
+m683	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	2be8fe2f51e61acd22724cd4
+m684	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	73d1e7e487e12c670a4887bd
+m685	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	edd0125e7420ec6182af5c2c
+m686	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	3b1e829155a1b1fccef436d5
+m687	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	9e626eec2ad4efdda5f8c89e
+m688	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	bd385fd96fdac312df28a7b6
+m689	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	a2436c0b16c9fbd47e8ed0db
+m690	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	7d9962ab65d3aaf1d50041a9
+m691	util.go	21	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	2286ea4ad590632e37ef4bad
+m692	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	42f06203b966d1c6f00bc113
+m693	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	89b58fc93b58764714312e80
+m694	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	9c0f6c417d219c79e9514bf4
+m695	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	92e099e3bb7ddb9648eeb8b4
+m696	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	12bf525ab7ff43cfd7f4d339
+m697	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	0e96539cc95d67ea8c6b5207
+m698	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	6645abbc4e8f3e4849604463
+m699	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	de03bf28bd6f17b878163420
+m700	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	689f2ab66b5c10baf4667a98
+m701	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	debe6ff8c5b8278c9bb78dff
+m702	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	4160e0f5bc8034429b9fba5e
+m703	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	cee1a0ba14d0e8af35d01ad3
+m704	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	6e0c35f2650ba5e48bf7157c
+m705	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	b80bb64eaf27a5b074ae0134
+m706	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	aa3cba07fd196026fc92656d
+m707	util.go	22	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	0ec0fff5870ad4ff0694ca8e
+m708	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	5c36b86b44fdc5e0a48e59d3
+m709	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	2cf0c2b0a1f99e07a7717f7e
+m710	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	abd1d3a9cdc1bc801e54483c
+m711	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	f8cb3522aed827d50a30f639
+m712	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	ef4d19f100dd5d6182bd2354
+m713	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	fe806f10f463b9a74eff59d2
+m714	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	9a9267d7c4fa06fd7d3275c4
+m715	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	e04a23c0205982f07b5ab2fb
+m716	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	93948ac636504249ab8573c5
+m717	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	6331d45a0319f351e7431c93
+m718	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	e5ead4b7e4448235897e5a0c
+m719	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	b52ef2771e39e4abfd8b7cef
+m720	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	d67fbf70dca0b06e4a1ac757
+m721	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	bc906ab3580fd08c12e06d39
+m722	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	fa018660e572ec83bafe7034
+m723	util.go	23	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	ae252084e4a346b4037b90ba
+m734	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	7077b186970bff9f253dbaec
+m735	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	106c7511f1c4cc456a5daa1b
+m736	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	ebd9643f41ad22886f62fa6a
+m737	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	1429f04e21c0eeebef3d64a8
+m738	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	3a8dd678e2a731888e8abe77
+m739	util.go	24	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	f197f628f8a9a31748ec108f
+m740	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	d32bec7d94e2096b193d6ad0
+m747	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	05423c3406fac8d422f43c1f
+m748	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	95773c6d3a14db28b159d663
+m749	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	fefce9ef83393dcd92c48f00
+m750	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	5af95692eb30bae69985c7e1
+m751	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	9b1415c37561f421be048b9a
+m752	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	86032f7a319f969bf4218d32
+m753	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	eaba34c10899631a1d7f4b70
+m754	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	34ff52f001f562eb844a0beb
+m755	util.go	25	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	c08a3f30d271df1079e24f56
+m756	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	5789fb3cbd53fa77e2324d07
+m757	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	8d02f528fc237348891371b4
+m758	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	ea85af3cbf517dc944846c58
+m759	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	8fbdb1ec1d310c25e44ae765
+m760	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	56cd852c967826a0b659b0c9
+m761	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	c8dac41d4eaab1a3e941bdb7
+m762	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	73dc80ac74601cf64b5f5d78
+m763	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	64bda256a9ed54448c113568
+m764	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	77dd8e389ef5bfc813acd325
+m765	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	bc653fff98064061f7909edf
+m766	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	6017928c341e55b527d6190f
+m767	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	95bb9b4e320195504a765e58
+m768	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	73b83b9f3fe3049ed857c47a
+m769	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	3758822b45ba4f6e45bcb2fc
+m770	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	8cb524e63a52040afa029be4
+m771	util.go	26	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	5bfa261d74ed3501fa892e8f
+m772	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	7b8850fe5d076b8b2c49392b
+m779	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	639b3e26a7e8029b51b9aa94
+m780	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	2bc1adc4d4c4f989abfb327a
+m781	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	38660a9bfbbbbb2718913e6a
+m782	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	6b027c3b4c0b2878c06f89c1
+m783	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	3f12e0c53265af8580bfb43d
+m784	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	8357d5dc0dd09b6a63b97ba4
+m785	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	cfe8c3ab72c26e5d3a1cc111
+m786	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	e03e8c8abf0689ba0cd92205
+m787	util.go	27	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	49f8995703593dbdfa5c327e
+m788	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	9e95c88a5bfbb2aa4364a21a
+m789	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	4c8e0089e68e590faa367180
+m790	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	b988883c7967ca918a42d6f4
+m791	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	8db5bf2c97b0c5b57392633c
+m792	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	1e1428d7a85af450c0121a1b
+m793	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	1765b9bdfc1e9dd2f8f44b51
+m794	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	f105a663d526bdeeba5abf30
+m795	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	94042153cd26d24cc4111a25
+m796	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	5fc2de8a53f824800938baec
+m797	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	0fa8d70d564bf1521fd37ac1
+m798	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	d5ff684ee1e0acd1d90e2a6e
+m799	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	acc3493baade9f7c0831c884
+m800	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	2c40efdd4db2607d02ed6985
+m801	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	8f9b86cb8016caed0029d712
+m802	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	698844d2551da6e7c919f801
+m803	util.go	28	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	c1261f4d474a4afddb073a28
+m804	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	d7d4e958b5e689c108c7b58f
+m805	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	6de480e31f9d87e485bcccc1
+m806	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	24061d205b7fd7c96b0434ae
+m807	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	646c5401283893fda2e64704
+m808	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	d55133bfb6c30bebd9e3f444
+m809	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	757bf6772e25d27e3b9966b7
+m810	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	f6cf6085001004071db8875f
+m811	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	7864b9c21b3db978fc49a5d4
+m812	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	fb04bd2dfb0740d7e271ea35
+m813	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	706c021b137baee8c5f1db43
+m814	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	1cedaf4f1d87a0209a1a9e24
+m815	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	9e519ccca21df7d3deffee73
+m816	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	7c01b7697723f624679e4f86
+m817	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	f54778577e4d3662d25a2192
+m818	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	194e604ee370991d339eba33
+m819	util.go	29	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	e43ed66fb49e692f3c013c09
+m820	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	2f1bc3d39e0715e217d49c20
+m821	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	8d158cbb45592a4b6dc37909
+m822	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	e1d521433efc8132a3a17e28
+m823	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	9de29570c8533f282a37a97a
+m824	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	b3a0280f02d87e8e6c1a1e4b
+m825	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	c8f59444fd778e8d7fd0bac3
+m826	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	60d342a6ab0e319312f6ad98
+m827	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	30c2671ffd17808d2809992b
+m828	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	b628854d855f79c0a5df96e0
+m829	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	810dbeb2fc4fbf6c25f63a3a
+m830	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	610f87aa54511e95ce1fccf1
+m831	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	7f6d6ae8fc5f0c0813e00ccc
+m832	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	0bc29e1e2c8fe1dbc46ac5ad
+m833	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	1a8f3bb0a16735261dae0150
+m834	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	10921ea3c537b94f2b7342ba
+m835	util.go	30	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	fed7eaa9ef89e6956a3a9936
+m836	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	34ae96476aa59174efaa63cc
+m837	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	86834935fa0941406a22b2ca
+m838	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	b9f05d5e6c4083762f0d77c4
+m839	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	6785fc919047b0fa19036080
+m840	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	ebbb79db3c43b43ff473b176
+m841	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	c81eda4c0a335b3b20a51a86
+m842	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	75d7e7c17d0f7b59817b8a97
+m843	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	474459eca7524f2b328700cc
+m844	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	9a5b33ef99147316d6da0ec8
+m845	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	e20cfdbf146d3751ab3d36aa
+m846	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	4d3dd3cb7eaf7f7d64e64aa2
+m847	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	5c3b9bc32fc4819b7c404ff2
+m848	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	338f633f8b4b6b87fa1cac48
+m849	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	a2d032deb5f58facae0485af
+m850	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	682eff11b4f2d177a35337a8
+m851	util.go	31	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	2a812015e58b4a2494850c45
+m852	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	000ac57901734511b22f8fff
+m853	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	ed0214d7d9cc15d513af709c
+m854	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	aadeeb476548e48b7d3770ff
+m855	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	cf3ee1b8d94c9999bd6f1f28
+m856	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	fa15c1d94111283df6698652
+m857	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	691caeb0f438b8eaab5f4a35
+m858	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	cd14f05e2aef7ad2a9826e3e
+m859	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	1a2679d96d68514544ba666e
+m860	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	f843cbe55882ca497643d69c
+m861	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	43ef739375645b29c8d2cdbe
+m862	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	a40624529f3b0ff3948f6a8c
+m863	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	2a7e27e00532664219fc50ca
+m864	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	de2fb8dfa15ccea2721578de
+m865	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	13a2af965a41565fa546ea84
+m866	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	1f6303b9a94c8b81f963262c
+m867	util.go	32	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	0ee79844dc23414313834f38
+m868	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	bcdae10b71524d01dcb71cac
+m869	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	987cc8654b4826edb2fd7a82
+m870	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	b0276b095717438b572dc60c
+m871	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	e53088e5cd163aa6dbe3e52f
+m872	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	cd358a32c61ad8e10c6db318
+m873	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	463210dffb6f83fc15ffe695
+m874	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	99391aa7fd563b917ea53e00
+m875	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	041a0f5fc6229b6976a9ca74
+m876	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	5b5b5fc37ee05858a04dc2d8
+m877	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	b828990bbf088879161c3f66
+m878	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	02bde02bd21b828fe2c90f78
+m879	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	a55913e540d064196b014cdc
+m880	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	45295dca31d762f14fc98ef9
+m881	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	073134e7146b5f005a5d589e
+m882	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	4b6f0d3fc4bf8f48935577cf
+m883	util.go	33	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	3d20ed3cabea0b8752c364cf
+m884	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	704cac713f538b26276321c4
+m885	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	9e93c4d3d2ef050bf0ccff31
+m886	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	6d459e2ce2060cebc425458e
+m887	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	390835ff7c8a3b6f8df0c857
+m888	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	23b25ef065fb0013f52c24d1
+m889	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	8cd28bd1fbc5edaca71c0980
+m890	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	a1a73e1e527a4db6651b3c78
+m891	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	4eb490290f5de871c0dcad26
+m892	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	29222f1929df5d35ac079fd3
+m893	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	634d1720580b10aacf00c3f2
+m894	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	15bde644459c2b8c5120b9e8
+m895	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	422037dc5f5569d5a9cea2f7
+m896	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	013537193ba519659301a8b9
+m897	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	2fa9fced3f9985660cb82d41
+m898	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	aca2d6b8f36c914ff8383705
+m899	util.go	34	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	1d75588154f8fc6f8eb9cdb2
+m900	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	4e986aaa502aaf7dac2f02fd
+m901	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	d5d09b0cb5689257525a5ea2
+m902	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	e7b471b21e10426ea6534e94
+m903	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	c97647d7dbae0a49a55b2c81
+m904	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	85729abcff9d78c39bbdc1f3
+m905	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	248e5a65cf64c796cb6323c8
+m906	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	423e3ed9d6c74a13ee0844be
+m907	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	71d00aa39c84a78c87f5fb99
+m908	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	4ea78169c935b39b3c6645cc
+m909	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	46a26bc1c265417b80628eb8
+m910	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	774c21de7c23045017bad564
+m911	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	89297bb9a5c03ab88500f0df
+m912	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	1bcebe178c4b816aed49d6f2
+m913	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	ee56e36d751e1fd65b3f8442
+m914	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	8420cd23bafd0bf1e02e2d6d
+m915	util.go	35	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	d48617b3bdc39727ecbfc0f8
+m916	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	0baecf5e02f95ca9c978d320
+m917	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	7c87bb1ef4bbb20ec99f4e9f
+m918	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	7c61e8d42df8cd8bb613eb27
+m919	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	80435e28530d46733eb15d5e
+m920	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	5fa40c985e542fd1d80adbd9
+m921	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	9dc3deaec87d7248c553fd24
+m922	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	abfecad5c2923702bbf5e86b
+m923	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	e391788b7e870131187f8fb6
+m924	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	b17e5490a336604338fd3ed8
+m925	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	2cc9e15c1cef6896e1913a28
+m926	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	4cc926770b1453c585370dd1
+m927	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	b320da83557ef1a4bdef6f39
+m928	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	97ff8409c6931dd0b4b6ac3c
+m929	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	6250468cd7a3cc0fbc2229c6
+m930	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	afaa17d2e0c0ad84d9a733b7
+m931	util.go	36	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	f42f24a89846ba2b9afbf328
+m933	util.go	43	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	4c6a7ab1566618fe367cf785
+m934	util.go	43	0	numbers/incrementer	killed	no-emitted-source	compile-error	compile-error	63ed8a5b2bc5fe0638fc24f9
+m951	uuid.go	0	0	arithmetic/base	killed	no-emitted-source	compile-error	compile-error	279de74410134f3958a36fb3
+m952	uuid.go	0	0	arithmetic/base	killed	no-emitted-source	compile-error	compile-error	486d8ee62a82b9e232e8a299
+m953	uuid.go	0	0	arithmetic/base	killed	no-emitted-source	compile-error	compile-error	3ef521c0521e065309270f3f
+m967	uuid.go	0	0	branch/case	killed	compile-error	compile-error	compile-error	6c9afa380641583f8f3fa055
+m969	uuid.go	0	0	branch/case	killed	no-emitted-source	killed	killed,killed,killed	c929f73e53b40653327002ac
+m970	uuid.go	0	0	branch/case	killed	no-emitted-source	killed	killed,killed,killed	5de6a3441b8fe806cf651764
+m971	uuid.go	0	0	branch/case	killed	no-emitted-source	compile-error	compile-error	a42e375ef741db8525e65a9c
+m975	uuid.go	0	0	branch/case	killed	compile-error	compile-error	compile-error	9f00cc639a1146d41d5c6f3e
+m977	uuid.go	0	0	branch/case	killed	no-emitted-source	compile-error	compile-error	eac00d11631a28a8ac66f08e
+m978	uuid.go	0	0	branch/case	killed	no-emitted-source	compile-error	compile-error	046fc04d314227c1a64f6488
+m979	uuid.go	0	0	branch/case	killed	no-emitted-source	compile-error	compile-error	3a2c377ab4aacd64ece96c12
+m980	uuid.go	0	0	branch/case	killed	no-emitted-source	compile-error	compile-error	97034b6ddd0a1b2dbe85021d
+m993	uuid.go	0	0	branch/if	killed	compile-error	compile-error	compile-error	950eef566a9ee24491d83a4f
+m1014	uuid.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	b8ecf0b1971f3a98c5e5ab9b
+m1031	uuid.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	0458217ef60a6b6615930ca9
+m1066	uuid.go	0	0	numbers/decrementer	killed	no-emitted-source	compile-error	compile-error	c31d4af10e61fc29cf580d68
+m1091	uuid.go	0	0	numbers/decrementer	killed	compile-error	compile-error	compile-error	6ec90112120c5e7d5f92c4f5
+m1277	version1.go	31	0	numbers/decrementer	killed	compile-error	compile-error	compile-error	e16c41109d3a9593c43f73b7
+m1286	version1.go	29	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	f22b4308acc7fa1b53f4b7e4
+m1289	version1.go	35	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	8005126bea07a85fbe5fc78d
+m1320	version4.go	0	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	80d726804de4ce79566eed9f
+m1325	version4.go	0	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	e12356c17372b19d19ca2b73
+m1326	version4.go	0	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	653c4575e8d334438de18390
+m1337	version6.go	70	0	numbers/decrementer	killed	compile-error	compile-error	compile-error	9445de314e34fdbfdafbd1ae
+m1349	version6.go	68	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	9d3397e330493f715d0bb4b2
+m1353	version6.go	74	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	04e58b995868bc1b585326ac
+m1358	version7.go	70	0	arithmetic/bitwise	killed	survived	survived	survived,survived,survived	696f7ef60a6d250aa8b0c64f
+m1363	version7.go	96	0	arithmetic/bitwise	killed	errored	killed	killed,killed,killed	8fdb52f2837f4d7470768279
+m1364	version7.go	99	0	arithmetic/bitwise	killed	errored	killed	killed,killed,killed	5c845e51f0ab202cadf1186a
+m1369	version7.go	66	0	numbers/decrementer	killed	compile-error	compile-error	compile-error	9124046ef42c0a76a8c33e62
+m1387	version7.go	70	0	numbers/incrementer	killed	errored	survived	survived,survived,survived	3e523037fa699265dc64fa8f
+m1395	version7.go	65	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	98c048cc00abe3420427e410
+m1401	version7.go	72	0	statement/remove	killed	no-emitted-source	killed	killed,killed,killed	26253c4c0fe109a4a0dba3ee

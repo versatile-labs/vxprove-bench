@@ -72,6 +72,8 @@ def gorgon():
         row = {"id": "g%d" % m["id"], "file": k[0], "line": k[1], "col": k[2], "type": k[3], "peer": p["status"], "ours": m["status"], "source": name}
         rows.append(row)
         if name and os.path.exists(os.path.join(emit, "src", name)):
+            with open(os.path.join(emit, "src", name)) as g:
+                row["src"] = src_hash(g.read())
             jobs.append((row["id"], os.path.basename(m["file"]), os.path.join(emit, "src", name)))
     return rows, jobs
 
@@ -93,6 +95,14 @@ def gofmt(text):
     cmd = [b] if b else ["gofmt"]
     p = subprocess.run(cmd, input=text, capture_output=True, text=True)
     return p.stdout if p.returncode == 0 else text
+
+
+def src_hash(text):
+    return hashlib.sha256(gofmt(text).encode()).hexdigest()[:24]
+
+
+def row_key(r):
+    return (r["id"][0], r["file"], r["type"], str(r["line"]), str(r["col"]), r["src"])
 
 
 def changes(original, mutated):
@@ -156,7 +166,7 @@ def mutesting():
         if (pv == "killed" and mine in ("killed", "timeout")) or (pv == "survived" and mine == "survived"):
             continue
         jid = "m%d" % n
-        rows.append({"id": jid, "file": base, "line": mu["originalStartLine"], "col": 0, "type": mu["mutatorName"], "peer": pv, "ours": mine, "source": ""})
+        rows.append({"id": jid, "file": base, "line": mu["originalStartLine"], "col": 0, "type": mu["mutatorName"], "peer": pv, "ours": mine, "source": "", "src": src_hash(mu["mutatedSourceCode"])})
         path = os.path.join(ART, "src", jid + ".go")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
@@ -177,27 +187,40 @@ def main():
     done = {}
     known = os.environ.get("ARBITER_KNOWN_TRUTH")
     if known:
-        memo = {}
+        memo, legacy = {}, 0
         for path in known.split(","):
             with open(path) as f:
                 for r in csv.DictReader(f, delimiter="\t"):
-                    if r["truth"] not in ("no-source", ""):
-                        memo[(r["id"][0], r["file"], r["type"], "%s:%s" % (r["line"], r["col"]) if r["id"][0] == "g" else r["id"])] = (r["truth"], r["runs"])
+                    if r["truth"] in ("no-source", ""):
+                        continue
+                    if not r.get("src"):
+                        legacy += 1
+                        continue
+                    k = row_key(r)
+                    if k in memo and memo[k][0] != r["truth"] and "flaky" not in (memo[k][0], r["truth"]):
+                        raise SystemExit("known-truth key collision with different truth: %r: %s vs %s" % (k, memo[k][0], r["truth"]))
+                    memo[k] = (r["truth"], r["runs"])
+        seen = {}
         for r in rows:
-            k = (r["id"][0], r["file"], r["type"], "%s:%s" % (r["line"], r["col"]) if r["id"][0] == "g" else r["id"])
+            if "src" not in r:
+                continue
+            k = row_key(r)
+            if k in seen and seen[k] != r["id"] and r["id"][0] == "g":
+                raise SystemExit("two gorgon rows share one key: %r: %s %s" % (k, seen[k], r["id"]))
+            seen[k] = r["id"]
             if k in memo:
                 done[r["id"]] = memo[k]
         jobs = [j for j in jobs if j[0] not in done]
-        print("known truth for", len(done), "rows; judging", len(jobs))
+        print("known truth for", len(done), "rows (keyed by file, type, position and mutated-source hash); ignored", legacy, "legacy rows without a source hash; judging", len(jobs))
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as ex:
         for jid, truth, runs in ex.map(judge, jobs):
             done[jid] = (truth, runs)
     with open(os.path.join(ART, "truth.tsv"), "w") as f:
         w = csv.writer(f, delimiter="\t")
-        w.writerow(["id", "file", "line", "col", "type", "peer", "ours", "truth", "runs"])
+        w.writerow(["id", "file", "line", "col", "type", "peer", "ours", "truth", "runs", "src"])
         for r in rows:
             t, runs = done.get(r["id"], ("no-source", ""))
-            w.writerow([r["id"], r["file"], r["line"], r["col"], r["type"], r["peer"], r["ours"], t, runs])
+            w.writerow([r["id"], r["file"], r["line"], r["col"], r["type"], r["peer"], r["ours"], t, runs, r.get("src", "")])
     tally = {}
     for r in rows:
         t = done.get(r["id"], ("no-source", ""))[0]
