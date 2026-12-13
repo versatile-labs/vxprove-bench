@@ -178,7 +178,7 @@ jobs:
           clean() { git checkout -q -f . && git clean -qfdx -e go.sum -e g.yml; }
           tm peer-gorgon gorgon -config g.yml . >"$OUT/uuid.gorgon.peer.out" 2>&1; cp r.json "$OUT/uuid.gorgon.peer.json"; clean
           printf 'operators:\n  - all\noutputs:\n  - json:r.json\n' >g.yml
-          mkdir -p "$OUT/uuid.gorgon.emit"; VXAUDIT_EMIT_DIR="$OUT/uuid.gorgon.emit" tm vx-gorgon vxaudit gorgon -config g.yml . >"$OUT/uuid.gorgon.vx.out" 2>&1; cp r.json "$OUT/uuid.gorgon.vx.json"; clean
+          mkdir -p "$OUT/uuid.gorgon.emit"; VXAUDIT_TRACE_PHASES=1 VXAUDIT_EMIT_DIR="$OUT/uuid.gorgon.emit" tm vx-gorgon vxaudit gorgon -config g.yml . >"$OUT/uuid.gorgon.vx.out" 2>&1; cp r.json "$OUT/uuid.gorgon.vx.json"; clean
           tm peer-gomutesting go-mutesting ./... >"$OUT/uuid.gm.peer.out" 2>&1; cp report.json "$OUT/uuid.gm.peer.json"; clean
           mkdir -p "$OUT/uuid.gm.emit"; VXAUDIT_EMIT_DIR="$OUT/uuid.gm.emit" tm vx-gomutesting vxaudit go-mutesting ./... >"$OUT/uuid.gm.vx.out" 2>&1; cp report.json "$OUT/uuid.gm.vx.json"
       - name: counters
