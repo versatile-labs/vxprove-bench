@@ -42,11 +42,11 @@ permissions:
   contents: read
   actions: read
 jobs:
-  parity:
+  prepare:
     if: inputs.truth_sha == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 150
-    name: parity ${{ inputs.repo }}
+    timeout-minutes: 60
+    name: prepare ${{ inputs.repo }}
     env:
       GOWORK: 'off'
       GOTOOLCHAIN: auto
@@ -60,29 +60,13 @@ jobs:
         with:
           go-version: '1.27.3'
           cache: false
-      - name: tools
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p "${{ inputs.bin }}" -D "$RUNNER_TEMP/bin"
-          [ "${{ inputs.bin }}" = vxprove ] || mv "$RUNNER_TEMP/bin/${{ inputs.bin }}" "$RUNNER_TEMP/bin/vxprove"
-          chmod +x "$RUNNER_TEMP/bin/vxprove"
-          if [ -n "${{ inputs.ab_tag }}" ]; then
-            mkdir -p "$RUNNER_TEMP/binb"
-            gh release download "${{ inputs.ab_tag }}" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/binb"
-            mv "$RUNNER_TEMP/binb/vxaudit" "$RUNNER_TEMP/binb/vxprove"; chmod +x "$RUNNER_TEMP/binb/vxprove"
-          fi
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/aclfe/gorgon/cmd/gorgon@a31d40605c1c63a6beb48a41fc2f15e6969ce41e || echo "gorgon does not build" | tee -a "$OUT/runner.txt"
-          test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
-          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
-          { echo "nproc: $(nproc)"; echo "$(go version)"; } | tee -a "$OUT/runner.txt"
       - name: corpus and sample
         env:
           MAX_PKGS: ${{ inputs.max_pkgs }}
         run: |
           set -o pipefail
+          mkdir -p "$OUT"
+          { echo "nproc: $(nproc)"; go version; } | tee -a "$OUT/runner.txt"
           git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
           git fetch -q --depth 1 "https://github.com/$BENCH_REPO" HEAD && git checkout -q FETCH_HEAD
           git rev-parse HEAD >"$OUT/sha.txt"
@@ -90,6 +74,73 @@ jobs:
           python3 -I "$GITHUB_WORKSPACE/bench/scripts/sample_pkgs.py" 2>&1 | tee "$OUT/sample.log"
           cp pkgs.txt "$OUT/pkgs.txt" 2>/dev/null || true
           if [ ! -s pkgs.txt ]; then echo "no package with passing tests: skipped" | tee "$OUT/skipped.txt"; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prepare
+          path: out
+          retention-days: 30
+  side:
+    if: inputs.truth_sha == ''
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    name: ${{ matrix.side }} ${{ inputs.repo }}
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [gremlins, gorgon, vxprove-gremlins, vxprove-gorgon]
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+      BENCH_REPO: versatile-labs/${{ inputs.repo }}
+      SIDE: ${{ matrix.side }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: bench
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: prepare
+          path: prepared
+      - name: monitor
+        run: |
+          mkdir -p "$OUT"
+          RUNNER_TRACKING_ID= nohup setsid bash -c 'while :; do { date -u +%FT%TZ; free -m; df -h / /mnt "$RUNNER_TEMP" 2>/dev/null; ps -eo pid,rss,pcpu,etime,args --sort=-rss | head -8; echo; } >>"$OUT/monitor.'"$SIDE"'.log" 2>&1; sleep 30; done' >/dev/null 2>&1 &
+      - name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          case "$SIDE" in
+            vxprove-*)
+              gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p "${{ inputs.bin }}" -D "$RUNNER_TEMP/bin"
+              [ "${{ inputs.bin }}" = vxprove ] || mv "$RUNNER_TEMP/bin/${{ inputs.bin }}" "$RUNNER_TEMP/bin/vxprove"
+              chmod +x "$RUNNER_TEMP/bin/vxprove"
+              if [ -n "${{ inputs.ab_tag }}" ]; then
+                mkdir -p "$RUNNER_TEMP/binb"
+                gh release download "${{ inputs.ab_tag }}" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/binb"
+                mv "$RUNNER_TEMP/binb/vxaudit" "$RUNNER_TEMP/binb/vxprove"; chmod +x "$RUNNER_TEMP/binb/vxprove"
+              fi ;;
+            gremlins)
+              GOBIN="$RUNNER_TEMP/bin" go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0 ;;
+            gorgon)
+              GOBIN="$RUNNER_TEMP/bin" go install github.com/aclfe/gorgon/cmd/gorgon@a31d40605c1c63a6beb48a41fc2f15e6969ce41e || echo "gorgon does not build" | tee -a "$OUT/runner.$SIDE.txt" ;;
+          esac
+          test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          { echo "nproc: $(nproc)"; go version; } | tee -a "$OUT/runner.$SIDE.txt"
+      - name: corpus
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 1 "https://github.com/$BENCH_REPO" "$(cat "$GITHUB_WORKSPACE/prepared/sha.txt")" && git checkout -q FETCH_HEAD
+          cp "$GITHUB_WORKSPACE/prepared/pkgs.txt" pkgs.txt 2>/dev/null || true
+          timeout 1200 go mod download 2>"$OUT/modload.$SIDE.log" || echo "go mod download failed or timed out" | tee -a "$OUT/runner.$SIDE.txt"
       - name: measure
         working-directory: ${{ runner.temp }}/corpus
         run: |
@@ -107,37 +158,76 @@ jobs:
           GR=arith,boundary,cond,incdec,invert-negatives
           GO=arith,cond,logic,boundary,invert-assignments,assign-compound,extreme,return-zero,switch-default-removal,case-swap,incdec,invert-negatives,const-replacement,early-return-removal,invert-loopctrl,defer-removal,if-true,if-false,call-removal,error-check-removal,goroutine-removal,panic-removal,nil-check-removal,loop-body-removal,loop-break-first,variable-replacement
           if [ -n "${{ inputs.ab_tag }}" ]; then
+            case "$SIDE" in vxprove-*) ;; *) exit 0 ;; esac
+            kind=${SIDE#vxprove-}
+            OPS=$GR; [ "$kind" = gorgon ] && OPS=$GO
             for leg in a b; do
               B="$RUNNER_TEMP/bin/vxprove"; [ $leg = b ] && B="$RUNNER_TEMP/binb/vxprove"
-              side ab-$leg-gremlins 1 1020 "$B" -mutate -budget ${BUDGET}s -operators $GR -cache "" -o "$OUT/ab-$leg-gremlins.json" $PKGS
-              side ab-$leg-gorgon 1 1020 "$B" -mutate -budget ${BUDGET}s -operators $GO -cache "" -o "$OUT/ab-$leg-gorgon.json" $PKGS
+              side ab-$leg-$kind 1 1020 "$B" -mutate -budget ${BUDGET}s -operators $OPS -cache "" -o "$OUT/ab-$leg-$kind.json" $PKGS
             done
             exit 0
           fi
-          side vxprove-gremlins 1 1020 vxprove -mutate -budget ${BUDGET}s -operators $GR -cache "" -o "$OUT/vxprove-gremlins.json" $PKGS
-          side vxprove-gorgon 1 1020 vxprove -mutate -budget ${BUDGET}s -operators $GO -cache "" -o "$OUT/vxprove-gorgon.json" $PKGS
-          git checkout -q -- . && git clean -qfd
-          side gremlins 1 960 timeout -s INT --kill-after=60 900 gremlins unleash --output "$OUT/gremlins.json" $PKGS
-          git checkout -q -- . && git clean -qfd
-          start=$(date +%s); : >"$OUT/gorgon.1.log"; rc=0
-          for p in $PKGS; do
-            left=$((900 - ($(date +%s) - start)))
-            [ "$left" -gt 30 ] || { echo "gorgon budget exhausted before $p" >>"$OUT/gorgon.1.log"; rc=124; break; }
-            git checkout -q -- . && git clean -qfd
-            /usr/bin/time -v -o "$OUT/gorgon.part.time" timeout -k 30 "$left" gorgon -show-killed -show-survived -pkg "$p" >>"$OUT/gorgon.1.log" 2>&1 || rc=$?
-          done
-          echo $(( $(date +%s) - start )) >"$OUT/gorgon.wall"
-          echo "$rc" >"$OUT/gorgon.1.rc"
-          { echo "Elapsed (wall clock) time (h:mm:ss or m:ss): 0:$(cat "$OUT/gorgon.wall")"; grep -E "User time|System time|Maximum resident" "$OUT/gorgon.part.time" 2>/dev/null; } >"$OUT/gorgon.1.time"
-          git checkout -q -- . && git clean -qfd
-      - name: compare
+          case "$SIDE" in
+            vxprove-gremlins)
+              side vxprove-gremlins 1 1020 vxprove -mutate -budget ${BUDGET}s -operators $GR -cache "" -o "$OUT/vxprove-gremlins.json" $PKGS ;;
+            vxprove-gorgon)
+              side vxprove-gorgon 1 1020 vxprove -mutate -budget ${BUDGET}s -operators $GO -cache "" -o "$OUT/vxprove-gorgon.json" $PKGS ;;
+            gremlins)
+              side gremlins 1 960 timeout -s INT --kill-after=60 900 gremlins unleash --output "$OUT/gremlins.json" $PKGS ;;
+            gorgon)
+              start=$(date +%s); : >"$OUT/gorgon.1.log"; rc=0
+              for p in $PKGS; do
+                left=$((900 - ($(date +%s) - start)))
+                [ "$left" -gt 30 ] || { echo "gorgon budget exhausted before $p" >>"$OUT/gorgon.1.log"; rc=124; break; }
+                git checkout -q -- . && git clean -qfd
+                /usr/bin/time -v -o "$OUT/gorgon.part.time" timeout -k 30 "$left" gorgon -show-killed -show-survived -pkg "$p" >>"$OUT/gorgon.1.log" 2>&1 || rc=$?
+              done
+              echo $(( $(date +%s) - start )) >"$OUT/gorgon.wall"
+              echo "$rc" >"$OUT/gorgon.1.rc"
+              { echo "Elapsed (wall clock) time (h:mm:ss or m:ss): 0:$(cat "$OUT/gorgon.wall")"; grep -E "User time|System time|Maximum resident" "$OUT/gorgon.part.time" 2>/dev/null; } >"$OUT/gorgon.1.time" ;;
+          esac
+      - name: diagnostics
         if: always()
-        working-directory: ${{ runner.temp }}/corpus
         run: |
+          { date -u; free -m; df -h; sudo dmesg 2>/dev/null | grep -iE "out of memory|oom|killed process" | tail -20; } >"$OUT/final.$SIDE.log" 2>&1 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: side-${{ matrix.side }}
+          path: out
+          retention-days: 30
+  parity:
+    if: always() && inputs.truth_sha == '' && needs.prepare.result == 'success'
+    needs: [prepare, side]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    name: parity ${{ inputs.repo }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+      BENCH_REPO: versatile-labs/${{ inputs.repo }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: bench
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{prepare,side-*}'
+          merge-multiple: true
+          path: out
+      - name: compare
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 1 "https://github.com/$BENCH_REPO" "$(cat "$OUT/sha.txt")" && git checkout -q FETCH_HEAD
           go run "$GITHUB_WORKSPACE/bench/scripts/funclits.go" "$PWD" >"$OUT/funclits.json" 2>/dev/null || echo '{}' >"$OUT/funclits.json"
           python3 -I "$GITHUB_WORKSPACE/bench/scripts/compare.py" || true
           mkdir -p "$OUT/pack"
-          cp "$OUT"/parity.json "$OUT"/sample.json "$OUT"/pkgs.txt "$OUT"/sample.log "$OUT"/sha.txt "$OUT"/runner.txt "$OUT"/skipped.txt "$OUT"/*.time "$OUT"/*.rc "$OUT"/gremlins.json "$OUT"/vxprove-gremlins.json "$OUT"/vxprove-gorgon.json "$OUT"/ab-*.json "$OUT/pack/" 2>/dev/null || true
+          cp "$OUT"/parity.json "$OUT"/sample.json "$OUT"/pkgs.txt "$OUT"/sample.log "$OUT"/sha.txt "$OUT"/runner*.txt "$OUT"/skipped.txt "$OUT"/*.time "$OUT"/*.rc "$OUT"/gremlins.json "$OUT"/vxprove-gremlins.json "$OUT"/vxprove-gorgon.json "$OUT"/ab-*.json "$OUT"/monitor.*.log "$OUT"/final.*.log "$OUT/pack/" 2>/dev/null || true
           for f in "$OUT"/*.log; do tail -n 40 "$f" >"$OUT/pack/$(basename "$f").tail"; done 2>/dev/null || true
           cp "$OUT/gorgon.1.log" "$OUT/pack/" 2>/dev/null || true
           gzip -c "$OUT/gremlins.1.log" >"$OUT/pack/gremlins.1.log.gz" 2>/dev/null || true
