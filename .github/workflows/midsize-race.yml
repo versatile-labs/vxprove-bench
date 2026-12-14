@@ -1,0 +1,71 @@
+name: midsize-race
+on:
+  workflow_dispatch:
+    inputs:
+      matrix:
+        description: JSON list of {name,url,sha,peers,n}
+        required: true
+      arbiter:
+        description: run the arbiter on disagreements
+        default: 'true'
+permissions:
+  contents: read
+jobs:
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      max-parallel: 3
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event.inputs.matrix) }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.8.0
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/aclfe/gorgon/cmd/gorgon@a31d40605c1c63a6beb48a41fc2f15e6969ce41e
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@48d0401f00fbfb9502adc2c5138497ad8ccfafb9
+          gh release download "$(cat compat-tag)" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/vxaudit"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
+      - name: race
+        env:
+          NAME: ${{ matrix.name }}
+          URL: ${{ matrix.url }}
+          SHA: ${{ matrix.sha }}
+          PEERS: ${{ matrix.peers }}
+          N: ${{ matrix.n }}
+          CAP: ${{ matrix.cap }}
+        run: |
+          mkdir -p out; cat compat-tag | tee out/compat-tag.txt
+          bash scripts/midrace.sh
+      - name: arbiter
+        if: github.event.inputs.arbiter == 'true'
+        env:
+          ARBITER_PREFIX: ${{ matrix.name }}
+          ARBITER_WORKERS: '4'
+        run: |
+          mkdir -p arbiter
+          python3 scripts/arbiter.py out "$RUNNER_TEMP/w/${{ matrix.name }}" arbiter 2>&1 | tee arbiter/summary.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: race-${{ matrix.name }}-${{ matrix.peers }}
+          path: |
+            out
+            arbiter/truth.tsv
+            arbiter/truth-table.txt
+            arbiter/stats.json
+            arbiter/summary.txt
+            arbiter/logs

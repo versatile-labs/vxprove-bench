@@ -4,11 +4,13 @@ OUT, CORPUS, ART = sys.argv[1], sys.argv[2], sys.argv[3]
 WORKERS = int(os.environ.get("ARBITER_WORKERS", "4"))
 RUNS = int(os.environ.get("ARBITER_RUNS", "3"))
 TIMEOUT = os.environ.get("ARBITER_TIMEOUT", "10m")
+PRE = os.environ.get("ARBITER_PREFIX", "uuid")
+STATS = {}
 os.makedirs(os.path.join(ART, "logs"), exist_ok=True)
 
 
 def cls(s):
-    return {"killed": "K", "survived": "S"}.get(s, s or "?")
+    return {"killed": "K", "survived": "S", "KILLED": "K", "LIVED": "S"}.get(s, s or "?")
 
 
 def classify(output, code):
@@ -48,9 +50,9 @@ def read_json(p):
 
 
 def gorgon():
-    peer = read_json(os.path.join(OUT, "uuid.gorgon.peer.json"))["mutants"]
-    vx = read_json(os.path.join(OUT, "uuid.gorgon.vx.json"))["mutants"]
-    emit = os.path.join(OUT, "uuid.gorgon.emit")
+    peer = read_json(os.path.join(OUT, PRE + ".gorgon.peer.json"))["mutants"]
+    vx = read_json(os.path.join(OUT, PRE + ".gorgon.vx.json"))["mutants"]
+    emit = os.path.join(OUT, PRE + ".gorgon.emit")
     index = {}
     with open(os.path.join(emit, "index.tsv")) as f:
         for row in csv.reader(f, delimiter="\t"):
@@ -60,16 +62,59 @@ def gorgon():
     for m in peer:
         pmap.setdefault(key(m), []).append(m)
     rows, jobs = [], []
+    st = STATS.setdefault("gorgon", {"peer": len(peer), "ours": len(vx), "shared": 0, "agree": 0})
     for m in vx:
         k = key(m)
         cand = pmap.get(k)
         if not cand:
             continue
         p = cand.pop(0)
+        st["shared"] += 1
         if cls(p["status"]) == cls(m["status"]):
+            st["agree"] += 1
             continue
         name = index.get(k)
         row = {"id": "g%d" % m["id"], "file": k[0], "line": k[1], "col": k[2], "type": k[3], "peer": p["status"], "ours": m["status"], "source": name}
+        rows.append(row)
+        if name and os.path.exists(os.path.join(emit, "src", name)):
+            with open(os.path.join(emit, "src", name)) as g:
+                row["src"] = src_hash(g.read())
+            jobs.append((row["id"], os.path.basename(m["file"]), os.path.join(emit, "src", name)))
+    return rows, jobs
+
+
+def gremlins():
+    def load(name):
+        out = []
+        for fl in read_json(os.path.join(OUT, name)).get("files") or []:
+            for m in fl.get("mutations") or []:
+                out.append({"file": fl["file_name"], "line": m["line"], "column": m["column"], "operator": m["type"], "status": m["status"]})
+        return out
+    peer = load(PRE + ".gremlins.peer.json")
+    vx = load(PRE + ".gremlins.vx.json")
+    emit = os.path.join(OUT, PRE + ".gremlins.emit")
+    index = {}
+    with open(os.path.join(emit, "index.tsv")) as f:
+        for row in csv.reader(f, delimiter="\t"):
+            index[(row[1], int(row[2]), int(row[3]), row[4])] = row[0]
+    key = lambda m: (os.path.basename(m["file"]), m["line"], m["column"], m["operator"])
+    pmap = {}
+    for m in peer:
+        pmap.setdefault(key(m), []).append(m)
+    rows, jobs = [], []
+    st = STATS.setdefault("gremlins", {"peer": len(peer), "ours": len(vx), "shared": 0, "agree": 0})
+    for m in vx:
+        k = key(m)
+        cand = pmap.get(k)
+        if not cand:
+            continue
+        p = cand.pop(0)
+        st["shared"] += 1
+        if cls(p["status"]) == cls(m["status"]):
+            st["agree"] += 1
+            continue
+        name = index.get(k)
+        row = {"id": "r%d" % len(rows), "file": k[0], "line": k[1], "col": k[2], "type": k[3], "peer": p["status"], "ours": m["status"], "source": name}
         rows.append(row)
         if name and os.path.exists(os.path.join(emit, "src", name)):
             with open(os.path.join(emit, "src", name)) as g:
@@ -131,18 +176,19 @@ OURS = {1: "killed", 2: "survived", 3: "untested", 4: "timeout", 5: "compile-err
 
 
 def mutesting():
-    peer = read_json(os.path.join(OUT, "uuid.gm.peer.json"))
-    emit = os.path.join(OUT, "uuid.gm.emit")
+    peer = read_json(os.path.join(OUT, PRE + ".gm.peer.json"))
+    emit = os.path.join(OUT, PRE + ".gm.emit")
     originals = {}
     entries = []
     for k, v in peer.items():
-        if not isinstance(v, list):
+        if not isinstance(v, list) or k not in ("killed", "escaped"):
             continue
         for e in v:
             mu = e["mutator"]
             originals.setdefault(os.path.basename(mu["originalFilePath"]), mu["originalSourceCode"])
             entries.append(("killed" if k == "killed" else "survived", e))
     ours = {}
+    N_OURS = [0]
     with open(os.path.join(emit, "index.tsv")) as f:
         for row in csv.reader(f, delimiter="\t"):
             path = os.path.join(emit, "src", row[0])
@@ -150,11 +196,13 @@ def mutesting():
                 continue
             with open(path) as g:
                 key = (row[1], changes(originals[row[1]], g.read()))
+            N_OURS[0] += 1
             verdict = (row[4], OURS.get(int(row[5]), "errored"))
             ours.setdefault(key, []).append(verdict)
             if row[4].startswith(REMOVALS):
                 ours.setdefault((key[0], removal(key[1])), []).append(verdict)
     rows, jobs = [], []
+    st = STATS.setdefault("go-mutesting", {"peer": len(entries), "ours": N_OURS[0], "shared": 0, "agree": 0})
     for n, (pv, e) in enumerate(entries):
         mu = e["mutator"]
         base = os.path.basename(mu["originalFilePath"])
@@ -163,6 +211,10 @@ def mutesting():
         if not got and mu["mutatorName"].startswith(REMOVALS):
             got = ours.get((base, removal(key[1])))
         mine = got.pop(0)[1] if got else "no-emitted-source"
+        if got is not None and mine != "no-emitted-source":
+            st["shared"] += 1
+        if (pv == "killed" and mine in ("killed", "timeout")) or (pv == "survived" and mine == "survived"):
+            st["agree"] += 1
         if (pv == "killed" and mine in ("killed", "timeout")) or (pv == "survived" and mine == "survived"):
             continue
         jid = "m%d" % n
@@ -177,7 +229,7 @@ def mutesting():
 
 def main():
     rows, jobs = [], []
-    for fn in (gorgon, mutesting):
+    for fn in (gorgon, mutesting, gremlins):
         try:
             r, j = fn()
             rows += r
@@ -229,7 +281,10 @@ def main():
     with open(os.path.join(ART, "truth-table.txt"), "w") as f:
         for k in sorted(tally):
             f.write("%s peer=%s ours=%s truth=%s: %d\n" % (*k, tally[k]))
+    with open(os.path.join(ART, "stats.json"), "w") as f:
+        json.dump(STATS, f, indent=1)
     print(open(os.path.join(ART, "truth-table.txt")).read())
+    print(json.dumps(STATS))
 
 
 main()
