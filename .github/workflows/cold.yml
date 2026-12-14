@@ -121,9 +121,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin" "$OUT"
-          T="${{ inputs.tag }}"; [ "$ARM" = p20 ] && T="${{ inputs.base_tag }}"
-          gh release download "$T" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/bin"
-          mv "$RUNNER_TEMP/bin/vxaudit" "$RUNNER_TEMP/bin/vxprove"; chmod +x "$RUNNER_TEMP/bin/vxprove"
+          T="${{ inputs.tag }}"; A="vxaudit-$ARM"; if [ "$ARM" = p20 ]; then T="${{ inputs.base_tag }}"; A=vxaudit; fi
+          gh release download "$T" -R "$GITHUB_REPOSITORY" -p "$A" -D "$RUNNER_TEMP/bin"
+          mv "$RUNNER_TEMP/bin/$A" "$RUNNER_TEMP/bin/vxprove"; chmod +x "$RUNNER_TEMP/bin/vxprove"
           test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
           echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
           { echo "nproc: $(nproc)"; go version; } | tee -a "$OUT/runner.$SIDE.txt"
@@ -166,7 +166,7 @@ jobs:
           GR=arith,boundary,cond,incdec,invert-negatives
           GO=arith,cond,logic,boundary,invert-assignments,assign-compound,extreme,return-zero,switch-default-removal,case-swap,incdec,invert-negatives,const-replacement,early-return-removal,invert-loopctrl,defer-removal,if-true,if-false,call-removal,error-check-removal,goroutine-removal,panic-removal,nil-check-removal,loop-body-removal,loop-break-first,variable-replacement
           case "$ARM" in
-            p20|def) FLAGS="" ;;
+            p20|def|a|b|c-head|d-noov|e-nolink|f-fixed) FLAGS="" ;;
             vxc) FLAGS="-type-loader vxc" ;;
             vxc1) FLAGS="-type-loader vxc -one-build" ;;
           esac
