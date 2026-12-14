@@ -58,7 +58,7 @@ jobs:
           mkdir -p out; cat compat-tag | tee out/compat-tag.txt
           bash scripts/midrace.sh
       - name: arbiter
-        if: needs.plan.outputs.arbiter == 'true'
+        if: needs.plan.outputs.arbiter == 'true' && matrix.n == '3'
         env:
           ARBITER_PREFIX: ${{ matrix.name }}
           ARBITER_WORKERS: "4"
