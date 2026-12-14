@@ -126,7 +126,7 @@ def phase_stable():
             continue
         mode = collections.Counter(key(r, n) for r in runs).most_common(1)[0][0]
         for r in runs:
-            if key(r, n) != mode and not r[n].get("alloc_stable_varies"):
+            if key(r, n) != mode and not r[n].get("variable"):
                 silent.add(n)
             if r[n].get("alloc_stable_varies"):
                 causes[r[n].get("alloc_stable_varies_by", "")[:60]] += 1
