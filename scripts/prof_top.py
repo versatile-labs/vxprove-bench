@@ -32,6 +32,61 @@ def passed(data):
     return {(t["package"], t["name"]): t for t in (data or {}).get("tests") or [] if t["passed"]}
 
 
+def go_env():
+    rc, _, out, _ = w.run(["go", "env", "GOCACHE", "GOPATH", "GOMODCACHE"], 60)
+    vals = out.split("\n")
+    return dict(zip(("GOCACHE", "GOPATH", "GOMODCACHE"), vals[:3]))
+
+
+def unique_dir(parent, width):
+    import secrets
+    width = max(width, 1)
+    while True:
+        name = "".join(secrets.token_hex(8) for _ in range(width // 16 + 1))[:width]
+        d = os.path.join(parent, name)
+        try:
+            os.mkdir(d, 0o700)
+            return d
+        except FileExistsError:
+            continue
+
+
+def same_env():
+    import tempfile
+    real = os.environ.get("HOME", "")
+    base = tempfile.gettempdir()
+    home = unique_dir(base, len(real) - len(base) - 1)
+    env = {"HOME": home}
+    for v in ("XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"):
+        val = os.environ.get(v, "")
+        if not val:
+            continue
+        if real and val.startswith(real):
+            d = home + val[len(real):]
+            os.makedirs(d, mode=0o700, exist_ok=True)
+        else:
+            d = unique_dir(home, len(val) - len(home) - 1)
+        env[v] = d
+    env.update({k: v for k, v in go_env().items() if v})
+    cpus = sorted(os.sched_getaffinity(0))
+    if "GOMAXPROCS" not in os.environ:
+        env["GOMAXPROCS"] = str(len(cpus))
+    return home, env, cpus
+
+
+def native_run(imp, mem):
+    import shutil
+    home, env, cpus = same_env()
+    cmd = ["go", "test", "-vet=off", "-count=1", "-run", "^Test", "-memprofile", mem, "-memprofilerate", "1", imp]
+    if len(cpus) >= 2 and shutil.which("taskset"):
+        half = cpus[:(len(cpus) + 1) // 2]
+        cmd = ["taskset", "-c", ",".join(map(str, half))] + cmd
+    try:
+        w.run(cmd, 1500, env=env)
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
+
 def phase_exact():
     res = {"corpus": NAME, "pkgs": PK}
     runs = []
@@ -56,7 +111,7 @@ def phase_exact():
             f = os.path.join(OUT, "exact.mem")
             if os.path.exists(f):
                 os.remove(f)
-            w.run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", f, "-memprofilerate", "1", imp], 1500)
+            native_run(imp, f)
             rs.append(w.owner_pairs(f, names) if os.path.exists(f) else {})
             TIMES["native_runs"] = TIMES.get("native_runs", 0) + 1
             if time.time() - t0 > 900 and i >= 2:
@@ -101,7 +156,7 @@ def phase_exact():
             series_equal += v == ser[0]
         elif all(min(n[j] for n in ser) <= v[j] <= max(n[j] for n in ser) for j in (0, 1)):
             series_inside += 1
-    res.update({"times": TIMES, "total": total, "equal": equal, "inside": inside, "agree": equal + inside, "misses": len(misses), "miss_list": misses, "native_loo_outside": out, "native_loo_total": lo, "native_reps": NATREPS, "series_total": series_total, "series_agree": series_equal + series_inside, "series_reps": SERIESREPS})
+    res.update({"times": TIMES, "total": total, "equal": equal, "inside": inside, "agree": equal + inside, "misses": len(misses), "miss_list": misses, "native_loo_outside": out, "native_loo_total": lo, "native_reps": NATREPS, "series_total": series_total, "series_agree_circular": series_equal + series_inside, "series_reps": SERIESREPS})
     return res
 
 
@@ -172,7 +227,7 @@ def phase_drift():
             f = os.path.join(OUT, "drift.mem")
             if os.path.exists(f):
                 os.remove(f)
-            w.run(["go", "test", "-count=1", "-run", "^Test", "-memprofile", f, "-memprofilerate", "1", imp], 1500)
+            native_run(imp, f)
             runs.append(w.owner_pairs(f, names) if os.path.exists(f) else {})
         for n in sorted(names):
             res["tests"][imp + "." + n] = [list(r.get(n, (0, 0))) for r in runs]
