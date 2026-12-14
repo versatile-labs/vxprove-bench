@@ -48,7 +48,7 @@ for tool in $PEERS; do
     done
   done
   e="$OUT/$tool.emit"; mkdir -p "$e"
-  one "$tool" vx "$tool.vx.emit" "VXAUDIT_EMIT_DIR=$e"
+  one "$tool" vx "$tool.vx.emit" "VXAUDIT_EMIT_DIR=$e VXAUDIT_TRACE_PHASES=1"
   cp "$OUT/$tool.vx.emit.json" "$OUT/$NAME.$tool.vx.json" 2>/dev/null
   cp "$OUT/$tool.peer.1.json" "$OUT/$NAME.$tool.peer.json" 2>/dev/null
   case $tool in go-mutesting) k=gm ;; *) k=$tool ;; esac
