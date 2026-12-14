@@ -1,24 +1,30 @@
 name: midsize-race
 on:
-  workflow_dispatch:
-    inputs:
-      matrix:
-        description: JSON list of {name,url,sha,peers,n}
-        required: true
-      arbiter:
-        description: run the arbiter on disagreements
-        default: 'true'
+  push:
+    branches: ['mr-*']
 permissions:
   contents: read
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+      arbiter: ${{ steps.m.outputs.arbiter }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: |
+          echo "matrix=$(jq -c . race-matrix.json)" >>"$GITHUB_OUTPUT"
+          echo "arbiter=$(cat race-arbiter.txt)" >>"$GITHUB_OUTPUT"
   race:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
       max-parallel: 3
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event.inputs.matrix) }}
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       GOWORK: 'off'
       GOTOOLCHAIN: auto
@@ -52,7 +58,7 @@ jobs:
           mkdir -p out; cat compat-tag | tee out/compat-tag.txt
           bash scripts/midrace.sh
       - name: arbiter
-        if: github.event.inputs.arbiter == 'true'
+        if: needs.plan.outputs.arbiter == 'true'
         env:
           ARBITER_PREFIX: ${{ matrix.name }}
           ARBITER_WORKERS: "4"
