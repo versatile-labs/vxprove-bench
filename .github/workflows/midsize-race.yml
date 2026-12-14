@@ -46,6 +46,7 @@ jobs:
           SHA: ${{ matrix.sha }}
           PEERS: ${{ matrix.peers }}
           N: ${{ matrix.n }}
+          SUBDIR: ${{ matrix.subdir }}
           CAP: ${{ matrix.cap }}
         run: |
           mkdir -p out; cat compat-tag | tee out/compat-tag.txt
@@ -54,7 +55,8 @@ jobs:
         if: github.event.inputs.arbiter == 'true'
         env:
           ARBITER_PREFIX: ${{ matrix.name }}
-          ARBITER_WORKERS: '4'
+          ARBITER_WORKERS: "4"
+          ARBITER_SUBDIR: ${{ matrix.subdir }}
         run: |
           mkdir -p arbiter
           python3 scripts/arbiter.py out "$RUNNER_TEMP/w/${{ matrix.name }}" arbiter 2>&1 | tee arbiter/summary.txt

@@ -2,17 +2,18 @@
 set +e
 : "${NAME:?}" "${URL:?}" "${SHA:?}" "${PEERS:?}" "${N:=3}" "${CAP:=1200}"
 OUT="${OUT:-$PWD/out}"; mkdir -p "$OUT"
-W="$RUNNER_TEMP/w"; mkdir -p "$W"; R="$W/$NAME"
+W="$RUNNER_TEMP/w"; mkdir -p "$W"; R="$W/$NAME"; RD="$R/${SUBDIR:-.}"
 export GOCACHE="${GOCACHE:-$HOME/.cache/go-build}"
 git init -q "$R" && cd "$R" && git fetch -q --depth 1 "$URL" "$SHA" && git checkout -q FETCH_HEAD
 git rev-parse HEAD >"$OUT/commit.txt"
 go mod download >/dev/null 2>&1
+cd "$RD"
 s=$(date +%s.%N); go test -count=1 ./... >"$OUT/warmup.log" 2>&1; echo "warmup_rc=$? wall=$(echo "$(date +%s.%N) - $s" | bc)" | tee "$OUT/warmup.txt"
 { echo "nproc: $(nproc)"; lscpu | grep 'Model name'; free -m | sed -n 2p; go version; gremlins version 2>&1 | head -1; vxaudit version 2>&1 | head -1; } >"$OUT/runner.txt" 2>&1
 find . -name '*.go' -not -name '*_test.go' -not -path './vendor/*' | xargs cat | wc -l | sed 's/^/non_test_loc /' >"$OUT/loc.txt"
 find . -name '*_test.go' -not -path './vendor/*' | xargs cat | wc -l | sed 's/^/test_loc /' >>"$OUT/loc.txt"
 printf 'operators:\n  - all\nshow_survived: true\noutputs:\n  - json:r.json\n' >"$W/g.yml"
-clean() { cd "$R" && git checkout -q -f . && git clean -qfdx && rm -f report.json r.json; }
+clean() { cd "$R" && git checkout -q -f . && git clean -qfdx && cd "$RD" && rm -f report.json r.json; }
 cmdline() {
   case "$1:$2" in
     gremlins:peer) echo "gremlins unleash -o $OUT/$3.json" ;;
@@ -36,7 +37,7 @@ one() {
   c=$(cmdline "$tool" "$side" "$tag")
   /usr/bin/time -v -o "$OUT/$tag.time" env XDG_CACHE_HOME="$W/xdg.$tag" $env_extra timeout "$CAP" $c >"$OUT/$tag.out" 2>"$OUT/$tag.err"
   echo "rc=$?" >>"$OUT/$tag.time"
-  cd "$R"; grab "$tool" "$tag"
+  cd "$RD"; grab "$tool" "$tag"
   rm -rf "$W/xdg.$tag"
   echo "$tag: $(grep -E 'Elapsed|rc=' "$OUT/$tag.time" | tr '\n' ' ')"
 }

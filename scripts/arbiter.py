@@ -23,14 +23,35 @@ def classify(output, code):
     return "killed"
 
 
+def resolve(work, rel, source):
+    cands = []
+    for root, dirs, files in os.walk(work):
+        dirs[:] = [d for d in dirs if d not in ("vendor", ".git")]
+        if rel in files:
+            cands.append(os.path.join(root, rel))
+    if len(cands) <= 1:
+        return cands[0] if cands else os.path.join(work, rel)
+    with open(source) as f:
+        new = f.read().split("\n")
+    best = None
+    for c in cands:
+        with open(c) as f:
+            old = f.read().split("\n")
+        d = sum(1 for t in difflib.ndiff(old, new) if t[0] in "+-")
+        if best is None or d < best[0]:
+            best = (d, c)
+    return best[1]
+
+
 def judge(job):
     jid, rel, source = job
     work = os.path.join(ART, "work", str(jid))
     shutil.copytree(CORPUS, work, symlinks=True, ignore=shutil.ignore_patterns(".git"))
-    shutil.copyfile(source, os.path.join(work, rel))
+    shutil.copyfile(source, resolve(work, rel, source))
+    tdir = os.path.join(work, os.environ.get("ARBITER_SUBDIR", "."))
     results, log = [], []
     for i in range(RUNS):
-        p = subprocess.run(["go", "test", "-count=1", "-timeout", TIMEOUT, "./..."], cwd=work, capture_output=True, text=True)
+        p = subprocess.run(["go", "test", "-count=1", "-timeout", TIMEOUT, "./..."], cwd=tdir, capture_output=True, text=True)
         out = p.stdout + p.stderr
         c = classify(out, p.returncode)
         results.append(c)
