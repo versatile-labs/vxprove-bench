@@ -26,20 +26,8 @@ def ceiling(root):
             loo = 100 * e["native_loo_outside"] / e["native_loo_total"]
         except (OSError, KeyError, ValueError):
             pass
-        series_stable = series_equal = 0
-        try:
-            for x in json.load(open(os.path.join(d, "exact0.json")))["tests"]:
-                ser = [tuple(v) for v in x.get("alloc_native_series") or []]
-                if len(ser) < 3 or not x.get("passed") or len(set(ser)) != 1:
-                    continue
-                series_stable += 1
-                series_equal += (x.get("alloc_bytes", 0), x.get("alloc_objects", 0)) == ser[0]
-        except (OSError, KeyError, ValueError):
-            pass
         out.append({
             "repo": repo,
-            "series_stable": series_stable,
-            "vx_vs_series_stable_pct": 100 * series_equal / max(series_stable, 1),
             "tests": len(rs),
             "stable": len(stable),
             "unstable": len(unstable),
@@ -56,9 +44,9 @@ if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[2] == "--json":
         print(json.dumps(res))
         sys.exit()
-    print("repo\ttests\tstable\tunstable\tnat_vs_nat%\tvx_vs_nat_stable%\tvx_vs_nat_all%\tseries_stable\tvx_vs_series_stable%")
+    print("repo\ttests\tstable\tunstable\tnat_vs_nat%\tvx_vs_nat_stable%\tvx_vs_nat_all%")
     for r in res:
         if "tests" not in r:
             print(r["repo"] + "\tn/a")
             continue
-        print("%s\t%d\t%d\t%d\t%.1f\t%.1f\t%.1f\t%d\t%.1f" % (r["repo"], r["tests"], r["stable"], r["unstable"], r["native_vs_native_pct"], r["vx_vs_native_stable_pct"], r["vx_vs_native_all_pct"], r["series_stable"], r["vx_vs_series_stable_pct"]))
+        print("%s\t%d\t%d\t%d\t%.1f\t%.1f\t%.1f" % (r["repo"], r["tests"], r["stable"], r["unstable"], r["native_vs_native_pct"], r["vx_vs_native_stable_pct"], r["vx_vs_native_all_pct"]))
