@@ -57,7 +57,7 @@ jobs:
       GOWORK: 'off'
       GOTOOLCHAIN: auto
       OUT: ${{ github.workspace }}/out
-      BENCH_REPO: versatile-labs/${{ inputs.repo }}
+      BENCH_REPO: ${{ contains(inputs.repo, '/') && inputs.repo || format('versatile-labs/{0}', inputs.repo) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,7 +100,7 @@ jobs:
       GOWORK: 'off'
       GOTOOLCHAIN: auto
       OUT: ${{ github.workspace }}/out
-      BENCH_REPO: versatile-labs/${{ inputs.repo }}
+      BENCH_REPO: ${{ contains(inputs.repo, '/') && inputs.repo || format('versatile-labs/{0}', inputs.repo) }}
       SIDE: vxprove-gorgon
       ARM: ${{ matrix.arm }}
       VXAUDIT_TRACE_PHASES: '1'
