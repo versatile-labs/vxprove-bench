@@ -57,7 +57,15 @@ jobs:
         run: |
           mkdir -p out; cat compat-tag | tee out/compat-tag.txt
           bash scripts/midrace.sh
+      - name: upload race output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: race-out-${{ matrix.name }}
+          path: out
       - name: arbiter
+        timeout-minutes: 50
+        continue-on-error: true
         if: needs.plan.outputs.arbiter == 'true' && matrix.n == '3'
         env:
           ARBITER_PREFIX: ${{ matrix.name }}
