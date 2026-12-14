@@ -1,0 +1,183 @@
+name: tl
+run-name: typed-load ${{ inputs.repo }} ${{ inputs.arms }}
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: Name of a versatile-labs repository (default branch HEAD)
+        required: true
+      tag:
+        description: Release tag holding the new vxaudit binary
+        required: true
+      base_tag:
+        description: Release tag holding the baseline vxaudit binary
+        default: vxaudit-parity-20
+      arms:
+        description: JSON list of arms (p20, def, vxc, vxc1)
+        default: '["p20","vxc"]'
+      bin:
+        description: Release asset name
+        default: vxaudit
+      budget_s:
+        description: vxaudit -budget in seconds (0 = off)
+        default: '960'
+      max_pkgs:
+        description: Packages mutated per repository (largest non-test line count, with passing tests)
+        default: '5'
+      ab_tag:
+        description: When set, run only the vxprove sides with tag and then with ab_tag, on this one runner
+        default: ''
+      truth_sha:
+        description: When set, run the truth job for one mutant instead of the parity job
+        default: ''
+      truth_file:
+        default: ''
+      truth_line:
+        default: ''
+      truth_original:
+        default: ''
+      truth_replacement:
+        default: ''
+      truth_mutant_pkg:
+        default: ''
+      truth_test_pkg:
+        default: ''
+      truth_test_name:
+        default: ''
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prepare:
+    if: inputs.truth_sha == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    name: prepare ${{ inputs.repo }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+      BENCH_REPO: versatile-labs/${{ inputs.repo }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: bench
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: corpus and sample
+        env:
+          MAX_PKGS: ${{ inputs.max_pkgs }}
+        run: |
+          set -o pipefail
+          mkdir -p "$OUT"
+          { echo "nproc: $(nproc)"; go version; } | tee -a "$OUT/runner.txt"
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 1 "https://github.com/$BENCH_REPO" HEAD && git checkout -q FETCH_HEAD
+          git rev-parse HEAD >"$OUT/sha.txt"
+          timeout 1200 go mod download 2>"$OUT/modload.log" || echo "go mod download failed or timed out" | tee -a "$OUT/runner.txt"
+          python3 -I "$GITHUB_WORKSPACE/bench/scripts/sample_pkgs.py" 2>&1 | tee "$OUT/sample.log"
+          cp pkgs.txt "$OUT/pkgs.txt" 2>/dev/null || true
+          if [ ! -s pkgs.txt ]; then echo "no package with passing tests: skipped" | tee "$OUT/skipped.txt"; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prepare
+          path: out
+          retention-days: 30
+  side:
+    if: inputs.truth_sha == ''
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    name: ${{ matrix.arm }} ${{ inputs.repo }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: ${{ fromJson(inputs.arms) }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: auto
+      OUT: ${{ github.workspace }}/out
+      BENCH_REPO: versatile-labs/${{ inputs.repo }}
+      SIDE: vxprove-gorgon
+      ARM: ${{ matrix.arm }}
+      VXAUDIT_TRACE_PHASES: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: bench
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: prepare
+          path: prepared
+      - name: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" "$OUT"
+          T="${{ inputs.tag }}"; [ "$ARM" = p20 ] && T="${{ inputs.base_tag }}"
+          gh release download "$T" -R "$GITHUB_REPOSITORY" -p vxaudit -D "$RUNNER_TEMP/bin"
+          mv "$RUNNER_TEMP/bin/vxaudit" "$RUNNER_TEMP/bin/vxprove"; chmod +x "$RUNNER_TEMP/bin/vxprove"
+          test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq time)
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          { echo "nproc: $(nproc)"; go version; } | tee -a "$OUT/runner.$SIDE.txt"
+      - name: corpus
+        run: |
+          git init -q "$RUNNER_TEMP/corpus" && cd "$RUNNER_TEMP/corpus"
+          git fetch -q --depth 1 "https://github.com/$BENCH_REPO" "$(cat "$GITHUB_WORKSPACE/prepared/sha.txt")" && git checkout -q FETCH_HEAD
+          cp "$GITHUB_WORKSPACE/prepared/pkgs.txt" pkgs.txt 2>/dev/null || true
+          timeout 1200 go mod download 2>"$OUT/modload.$SIDE.log" || echo "go mod download failed or timed out" | tee -a "$OUT/runner.$SIDE.txt"
+      - name: measure
+        timeout-minutes: 55
+        working-directory: ${{ runner.temp }}/corpus
+        run: |
+          [ -s pkgs.txt ] || exit 0
+          trap '' TERM HUP
+          mon() {
+            while :; do
+              { date -u +%FT%TZ; free -m; df -h / /mnt "$RUNNER_TEMP" 2>/dev/null; ps -eo pid,rss,pcpu,etime,args --sort=-rss | head -8; echo; } >>"$OUT/monitor.$SIDE.log" 2>&1
+              echo "mon $(date -u +%T) $(free -m | awk '/Mem:/{print "used="$3" avail="$7}') $(df -m / | awk 'NR==2{print "rootfree="$4}') procs=$(ps -e --no-headers | wc -l) top=$(ps -eo rss,comm --sort=-rss --no-headers | head -3 | tr '\n' ';')"
+              sleep 30
+            done
+          }
+          mon &
+          rss() {
+            while :; do
+              { echo "$(date -u +%T)"; ps -eo rss,pid,comm --sort=-rss | head -8; } >>"$OUT/rss.$SIDE.log"
+              sleep 10
+            done
+          }
+          rss &
+          BUDGET=${{ inputs.budget_s }}
+          PKGS=$(tr '\n' ' ' <pkgs.txt)
+          side() {
+            name=$1; run=$2; cap=$3; shift 3
+            git checkout -q -- . && git clean -qfd
+            rc=0
+            /usr/bin/time -v -o "$OUT/$name.$run.time" timeout -k 30 "$cap" "$@" >"$OUT/$name.$run.log" 2>&1 || rc=$?
+            echo "$rc" >"$OUT/$name.$run.rc"
+          }
+          GR=arith,boundary,cond,incdec,invert-negatives
+          GO=arith,cond,logic,boundary,invert-assignments,assign-compound,extreme,return-zero,switch-default-removal,case-swap,incdec,invert-negatives,const-replacement,early-return-removal,invert-loopctrl,defer-removal,if-true,if-false,call-removal,error-check-removal,goroutine-removal,panic-removal,nil-check-removal,loop-body-removal,loop-break-first,variable-replacement
+          case "$ARM" in
+            p20|def) FLAGS="" ;;
+            vxc) FLAGS="-type-loader vxc" ;;
+            vxc1) FLAGS="-type-loader vxc -one-build" ;;
+          esac
+          side vxprove-gorgon 1 3000 vxprove -mutate -budget ${BUDGET}s -operators $GO $FLAGS -cache "" -o "$OUT/vxprove-gorgon.json" $PKGS
+      - name: diagnostics
+        if: always()
+        run: |
+          { date -u; free -m; df -h; sudo dmesg 2>/dev/null | grep -iE "out of memory|oom|killed process" | tail -20; } >"$OUT/final.$SIDE.log" 2>&1 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm-${{ matrix.arm }}
+          path: out
+          retention-days: 30
